@@ -1,0 +1,356 @@
+import { CONFIG } from "./config.js";
+
+// Layout constants shared with hit-testing in main.js
+export const LAYOUT = {
+  SLIDER_X: 160,
+  SLIDER_Y: 422,
+  SLIDER_W: 480,
+  SLIDER_H: 20,
+  VALVE_R: 22,
+  VENT_W: 48,
+  VENT_H: 20,
+};
+
+const PX = 4; // Base pixel-art block size for crisp retro look
+
+function pxRect(ctx, x, y, w, h, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+
+function drawBevelBox(ctx, x, y, w, h, fill, light, dark, border = "#0e0807") {
+  pxRect(ctx, x, y, w, h, border);
+  pxRect(ctx, x + PX, y + PX, w - PX * 2, h - PX * 2, fill);
+  // Top & left highlight
+  pxRect(ctx, x + PX, y + PX, w - PX * 2, PX, light);
+  pxRect(ctx, x + PX, y + PX, PX, h - PX * 2, light);
+  // Bottom & right shadow
+  pxRect(ctx, x + PX, y + h - PX * 2, w - PX * 2, PX, dark);
+  pxRect(ctx, x + w - PX * 2, y + PX, PX, h - PX * 2, dark);
+}
+
+function drawCavernBackground(ctx, level, time) {
+  const w = CONFIG.CANVAS_WIDTH;
+  const h = CONFIG.CANVAS_HEIGHT;
+
+  // Deep volcanic cavern sky
+  pxRect(ctx, 0, 0, w, h, "#180d0b");
+  pxRect(ctx, 0, 48, w, 120, "#21110e");
+  pxRect(ctx, 0, 128, w, 110, "#2b1612");
+
+  // Distant basalt pillars (pixel stepped silhouettes)
+  const pillars = [
+    { x: 64, w: 48, top: 68 },
+    { x: 240, w: 36, top: 96 },
+    { x: 432, w: 52, top: 60 },
+    { x: 632, w: 44, top: 88 },
+  ];
+  for (const p of pillars) {
+    pxRect(ctx, p.x, p.top, p.w, 280 - p.top, "#1e100e");
+    pxRect(ctx, p.x + PX, p.top, PX * 2, 280 - p.top, "#2e1915");
+    pxRect(ctx, p.x + p.w - PX * 2, p.top, PX, 280 - p.top, "#120908");
+  }
+
+  // Glowing distant magma fissures
+  const pulse = 0.55 + Math.sin(time * 2.1) * 0.2;
+  ctx.globalAlpha = pulse;
+  pxRect(ctx, 136, 120, 4, 36, level.accent);
+  pxRect(ctx, 140, 152, 4, 24, level.accent);
+  pxRect(ctx, 352, 108, 4, 44, level.accent);
+  pxRect(ctx, 560, 132, 4, 32, level.accent);
+  pxRect(ctx, 564, 160, 4, 20, level.lavaBright);
+  ctx.globalAlpha = 1;
+
+  // Overhead steel gantry beam
+  drawBevelBox(ctx, 0, 60, w, 20, "#3a2a24", "#594138", "#211612");
+  for (let x = 24; x < w; x += 64) {
+    pxRect(ctx, x, 68, 6, 4, "#8a6857");
+  }
+}
+
+function drawPlayFloorAndMagmaBasin(ctx, level, state, time) {
+  const w = CONFIG.CANVAS_WIDTH;
+  const h = CONFIG.CANVAS_HEIGHT;
+
+  // Main basalt floor deck (clear play area)
+  drawBevelBox(ctx, 0, 292, w, 40, "#3b2a26", "#5c433c", "#241815");
+  for (let x = 0; x < w; x += 40) {
+    pxRect(ctx, x, 296, PX, 32, "#241815");
+    // Floor rivets
+    pxRect(ctx, x + 10, 304, 4, 4, "#7a5b4f");
+    pxRect(ctx, x + 28, 320, 4, 4, "#241815");
+  }
+
+  // Animated pixel-stepped magma river beneath the deck
+  const basinTop = 340;
+  pxRect(ctx, 0, 332, w, h - 332, "#120807");
+
+  for (let x = 0; x < w; x += 16) {
+    const heatFactor = 0.5 + state.temperature / 140;
+    const wave =
+      Math.round(
+        (Math.sin(x * 0.025 + time * level.waveSpeed) *
+          level.waveAmplitude *
+          heatFactor) /
+          PX
+      ) * PX;
+    const y = basinTop + 12 + wave;
+    // Lava crust highlight
+    pxRect(ctx, x, y, 16, PX, level.lavaBright);
+    // Mid molten body
+    pxRect(ctx, x, y + PX, 16, 20, level.accent);
+    // Deep magma
+    pxRect(ctx, x, y + 24, 16, h - y, "#8f210d");
+  }
+
+  // Lower control deck panel
+  drawBevelBox(ctx, 112, 384, 576, 88, "#261a16", "#422d26", "#160d0b");
+  // Brass corner brackets
+  pxRect(ctx, 116, 388, 12, 12, "#c8963e");
+  pxRect(ctx, 672, 388, 12, 12, "#c8963e");
+  pxRect(ctx, 116, 456, 12, 12, "#c8963e");
+  pxRect(ctx, 672, 456, 12, 12, "#c8963e");
+}
+
+function drawPipesAndChambers(ctx, level, state, time) {
+  // Horizontal main magma conduit pipe connecting Intake -> Core Tank
+  const pipeY = 186;
+  const pipeH = 38;
+  drawBevelBox(ctx, 112, pipeY, 576, pipeH, "#45332d", "#6e5248", "#261a16");
+
+  // Animated molten flow window inside pipe
+  const flowSpeed = 40 + state.rheostat * 1.4;
+  const flowColor = state.temperature > level.targetMax ? "#ff4020" : level.accent;
+  pxRect(ctx, 120, pipeY + 12, 560, 14, "#1c0e0b");
+  for (let x = 120; x < 676; x += 28) {
+    const offset = Math.floor((time * flowSpeed) % 28);
+    const segX = x + offset;
+    if (segX < 670) {
+      const segW = Math.min(16, 676 - segX);
+      pxRect(ctx, segX, pipeY + 14, segW, 10, flowColor);
+      pxRect(ctx, segX, pipeY + 14, Math.max(4, segW - 6), 4, level.lavaBright);
+    }
+  }
+
+  // Left Chamber: Magma Intake Furnace
+  drawBevelBox(ctx, 28, 124, 96, 172, "#382924", "#594138", "#1f1512");
+  pxRect(ctx, 44, 144, 64, 100, "#140908");
+  const intakeFill = 40 + Math.round(state.rheostat * 0.56);
+  pxRect(ctx, 48, 240 - intakeFill, 56, intakeFill, level.accent);
+  pxRect(ctx, 48, 240 - intakeFill, 56, 6, level.lavaBright);
+  // Steel grate bars
+  for (let y = 160; y < 240; y += 20) {
+    pxRect(ctx, 44, y, 64, 4, "#382924");
+  }
+  ctx.fillStyle = "#e8d2c3";
+  ctx.font = "bold 11px ui-monospace, monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("INTAKE", 76, 266);
+  ctx.fillStyle = level.lavaBright;
+  ctx.fillText(`${Math.round(state.rheostat)}%`, 76, 282);
+
+  // Right Chamber: Core Rheostat Tank
+  drawBevelBox(ctx, 676, 124, 96, 172, "#382924", "#594138", "#1f1512");
+  pxRect(ctx, 692, 140, 64, 112, "#140908");
+
+  const tempRatio = Math.max(0, Math.min(1, state.temperature / 100));
+  const fillH = Math.round(tempRatio * 104);
+  const inZone =
+    state.temperature >= level.targetMin && state.temperature <= level.targetMax;
+  const tankColor = inZone ? "#49d17c" : state.temperature > level.targetMax ? "#ff3333" : level.accent;
+
+  pxRect(ctx, 696, 248 - fillH, 56, fillH, tankColor);
+  if (fillH > 4) {
+    pxRect(ctx, 696, 248 - fillH, 56, 4, "#fff4d6");
+  }
+
+  // Target zone bracket markers on Core Tank
+  const minY = 248 - Math.round((level.targetMin / 100) * 104);
+  const maxY = 248 - Math.round((level.targetMax / 100) * 104);
+  pxRect(ctx, 686, maxY, 8, Math.max(4, minY - maxY), "#49d17c");
+  pxRect(ctx, 754, maxY, 8, Math.max(4, minY - maxY), "#49d17c");
+
+  ctx.fillStyle = "#e8d2c3";
+  ctx.fillText("CORE", 724, 268);
+  ctx.fillStyle = tankColor;
+  ctx.fillText(`${Math.round(state.temperature)}°C`, 724, 284);
+}
+
+function drawValves(ctx, valves, hoveredId) {
+  for (const v of valves) {
+    const isHovered = hoveredId === v.id;
+    const x = v.x;
+    const y = v.y;
+    const r = LAYOUT.VALVE_R;
+
+    // Outer pixel ring
+    const ringColor = isHovered ? "#fff2c2" : v.open ? "#d4a046" : "#6e5248";
+    pxRect(ctx, x - r, y - r + 6, r * 2, (r - 6) * 2, "#0e0807");
+    pxRect(ctx, x - r + 6, y - r, (r - 6) * 2, r * 2, "#0e0807");
+    pxRect(ctx, x - r + 4, y - r + 4, (r - 4) * 2, (r - 4) * 2, ringColor);
+    pxRect(ctx, x - r + 10, y - r + 10, (r - 10) * 2, (r - 10) * 2, "#1c120f");
+
+    // Valve cross spokes (rotated style for open vs closed)
+    const spokeColor = v.open ? "#ffcf40" : "#8a6857";
+    if (v.open) {
+      pxRect(ctx, x - 3, y - r + 6, 6, (r - 6) * 2, spokeColor);
+      pxRect(ctx, x - r + 6, y - 3, (r - 6) * 2, 6, spokeColor);
+    } else {
+      pxRect(ctx, x - 10, y - 10, 6, 6, spokeColor);
+      pxRect(ctx, x + 4, y - 10, 6, 6, spokeColor);
+      pxRect(ctx, x - 10, y + 4, 6, 6, spokeColor);
+      pxRect(ctx, x + 4, y + 4, 6, 6, spokeColor);
+    }
+    pxRect(ctx, x - 4, y - 4, 8, 8, v.open ? "#49d17c" : "#ff4d4d");
+
+    // Label below valve
+    ctx.fillStyle = isHovered ? "#ffffff" : "#cbb3a6";
+    ctx.font = "bold 10px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(v.open ? "OPEN" : "SHUT", x, y + 38);
+  }
+}
+
+function drawVents(ctx, vents, hoveredId) {
+  for (const c of vents) {
+    const isHovered = hoveredId === c.id;
+    const x = c.x - LAYOUT.VENT_W / 2;
+    const y = c.y - LAYOUT.VENT_H / 2;
+
+    drawBevelBox(
+      ctx,
+      x,
+      y,
+      LAYOUT.VENT_W,
+      LAYOUT.VENT_H,
+      isHovered ? "#4f6d75" : "#2d3b3f",
+      isHovered ? "#8ad8e8" : "#567077",
+      "#182022"
+    );
+    // Grate slits
+    for (let sx = x + 10; sx < x + LAYOUT.VENT_W - 8; sx += 8) {
+      pxRect(ctx, sx, y + 6, 4, 8, "#0f1517");
+    }
+    ctx.fillStyle = isHovered ? "#b8f3ff" : "#8ba8b0";
+    ctx.font = "bold 9px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("VENT", c.x, y - 6);
+  }
+}
+
+function drawRheostatSlider(ctx, state, level, hoveredId) {
+  const { SLIDER_X, SLIDER_Y, SLIDER_W, SLIDER_H } = LAYOUT;
+
+  // Header label
+  ctx.fillStyle = "#e8d2c3";
+  ctx.font = "bold 12px ui-monospace, monospace";
+  ctx.textAlign = "left";
+  ctx.fillText("MAGMA RHEOSTAT CONTROL", SLIDER_X, SLIDER_Y - 12);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#49d17c";
+  ctx.fillText(
+    `TARGET: ${level.targetMin}°–${level.targetMax}°C`,
+    SLIDER_X + SLIDER_W,
+    SLIDER_Y - 12
+  );
+
+  // Track recess
+  drawBevelBox(ctx, SLIDER_X, SLIDER_Y, SLIDER_W, SLIDER_H, "#140c0a", "#2d1d18", "#080403");
+
+  // Active molten fill
+  const fillW = Math.round((state.rheostat / 100) * (SLIDER_W - 8));
+  pxRect(ctx, SLIDER_X + 4, SLIDER_Y + 4, fillW, SLIDER_H - 8, level.accent);
+  pxRect(ctx, SLIDER_X + 4, SLIDER_Y + 4, fillW, 4, level.lavaBright);
+
+  // Tick marks
+  for (let i = 0; i <= 10; i++) {
+    const tx = SLIDER_X + Math.round((i / 10) * SLIDER_W);
+    pxRect(ctx, tx - 1, SLIDER_Y + SLIDER_H + 4, 2, i % 5 === 0 ? 8 : 4, "#8a6857");
+  }
+
+  // Draggable pixel knob
+  const knobX = SLIDER_X + Math.round((state.rheostat / 100) * SLIDER_W) - 12;
+  const knobY = SLIDER_Y - 6;
+  const isHot = hoveredId === "slider" || state.draggingSlider;
+  drawBevelBox(
+    ctx,
+    knobX,
+    knobY,
+    24,
+    32,
+    isHot ? "#ffcf40" : "#c8963e",
+    isHot ? "#fff4c2" : "#f0cb75",
+    "#6e4b16"
+  );
+  pxRect(ctx, knobX + 10, knobY + 8, 4, 16, "#2b1c08");
+}
+
+function drawParticles(ctx, particles) {
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    pxRect(ctx, p.x, p.y, p.size, p.size, p.color);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawTopHUD(ctx, level, state, isPaused) {
+  const w = CONFIG.CANVAS_WIDTH;
+  drawBevelBox(ctx, 0, 0, w, 46, "#1f1411", "#3b2822", "#120b09");
+
+  ctx.fillStyle = "#f4ece8";
+  ctx.font = "bold 14px ui-monospace, monospace";
+  ctx.textAlign = "left";
+  ctx.fillText(`LVL ${level.id}: ${level.name.toUpperCase()}`, 18, 28);
+
+  // Temperature bar in center
+  const barX = 270;
+  const barY = 14;
+  const barW = 260;
+  const barH = 18;
+  drawBevelBox(ctx, barX, barY, barW, barH, "#100807", "#2e1e19", "#050202");
+
+  // Target zone highlight
+  const tStart = barX + Math.round((level.targetMin / 100) * (barW - 8)) + 4;
+  const tWidth = Math.max(
+    6,
+    Math.round(((level.targetMax - level.targetMin) / 100) * (barW - 8))
+  );
+  pxRect(ctx, tStart, barY + 4, tWidth, barH - 8, "rgba(73, 209, 124, 0.35)");
+
+  // Current temp needle
+  const needleX =
+    barX + Math.round((Math.max(0, Math.min(100, state.temperature)) / 100) * (barW - 8)) + 2;
+  pxRect(ctx, needleX, barY + 2, 4, barH - 4, "#fff2c2");
+
+  // Status text
+  const inZone =
+    state.temperature >= level.targetMin && state.temperature <= level.targetMax;
+  ctx.textAlign = "right";
+  ctx.fillStyle = inZone ? "#49d17c" : "#ff9f70";
+  ctx.font = "bold 12px ui-monospace, monospace";
+  ctx.fillText(inZone ? "OPTIMAL FLOW" : "ADJUST HEAT", w - 18, 28);
+
+  if (isPaused) {
+    ctx.fillStyle = "rgba(10, 6, 5, 0.6)";
+    ctx.fillRect(0, 0, w, CONFIG.CANVAS_HEIGHT);
+    drawBevelBox(ctx, w / 2 - 110, CONFIG.CANVAS_HEIGHT / 2 - 36, 220, 72, "#241612", "#594138", "#120b09");
+    ctx.fillStyle = "#ffcf40";
+    ctx.font = "bold 26px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("PAUSED", w / 2, CONFIG.CANVAS_HEIGHT / 2 + 10);
+  }
+}
+
+export function renderScene(ctx, level, state, { isPaused = false } = {}) {
+  ctx.imageSmoothingEnabled = false;
+
+  drawCavernBackground(ctx, level, state.elapsed);
+  drawPlayFloorAndMagmaBasin(ctx, level, state, state.elapsed);
+  drawPipesAndChambers(ctx, level, state, state.elapsed);
+  drawValves(ctx, state.valves, state.hoveredId);
+  drawVents(ctx, state.vents, state.hoveredId);
+  drawParticles(ctx, state.particles);
+  drawRheostatSlider(ctx, state, level, state.hoveredId);
+  drawTopHUD(ctx, level, state, isPaused);
+}
