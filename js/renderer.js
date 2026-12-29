@@ -407,9 +407,9 @@ function drawTopHUD(ctx, level, state, isPaused) {
     ctx.fillRect(0, 0, w, CONFIG.CANVAS_HEIGHT);
     drawBevelBox(ctx, w / 2 - 140, CONFIG.CANVAS_HEIGHT / 2 - 48, 280, 96, "#241612", "#ff4d4d", "#120b09");
     ctx.fillStyle = "#ff4d4d";
-    ctx.font = "bold 28px ui-monospace, monospace";
+    ctx.font = "bold 22px ui-monospace, monospace";
     ctx.textAlign = "center";
-    ctx.fillText("SYSTEM OVERLOAD", w / 2, CONFIG.CANVAS_HEIGHT / 2 - 6);
+    ctx.fillText(state.loseReason || "SYSTEM OVERLOAD", w / 2, CONFIG.CANVAS_HEIGHT / 2 - 6);
     ctx.fillStyle = "#e8d2c3";
     ctx.font = "bold 12px ui-monospace, monospace";
     ctx.fillText("Press R or Reset to retry", w / 2, CONFIG.CANVAS_HEIGHT / 2 + 24);
@@ -585,6 +585,16 @@ function drawDualLaneGuide(ctx, level, state) {
   const pct = done ? 1 : Math.min(1, (state.dualHoldTime || 0) / 4.0);
   pxRect(ctx, boxX + 24, boxY + 44, boxW - 48, 4, "#0e0807");
   pxRect(ctx, boxX + 24, boxY + 44, Math.round((boxW - 48) * pct), 4, "#49d17c");
+
+  // Fair imbalance stress bar directly beneath the guide box
+  const stress = Math.max(0, Math.min(100, state.imbalanceStress || 0));
+  const stressColor = stress >= 70 ? "#ff4d4d" : stress >= 40 ? "#ff9f1c" : "#49d17c";
+  pxRect(ctx, boxX + 90, boxY + boxH + 4, boxW - 180, 6, "#0e0807");
+  pxRect(ctx, boxX + 90, boxY + boxH + 4, Math.round((boxW - 180) * (stress / 100)), 6, stressColor);
+  ctx.fillStyle = stressColor;
+  ctx.font = "bold 9px ui-monospace, monospace";
+  ctx.textAlign = "right";
+  ctx.fillText(`STRESS ${Math.round(stress)}%`, boxX + 84, boxY + boxH + 10);
 }
 
 export function renderScene(ctx, level, state, { isPaused = false } = {}) {

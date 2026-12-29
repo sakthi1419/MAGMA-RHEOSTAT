@@ -280,6 +280,7 @@ function loadLevel(levelNumber) {
   state.score = 0;
   state.gameOver = false;
   state.levelWon = false;
+  state.loseReason = "";
   state.statusMessage = "";
   state.statusTimer = 0;
   state.training = {
@@ -421,8 +422,19 @@ function update(dt) {
     }
   }
 
-  // Level 2 dual-conveyor balance objective & Level 3 unlock
+  // Level 2 dual-conveyor balance objective, stress feedback & Level 3 unlock
   if (level.isDualLane && !state.levelWon) {
+    if (state.imbalanceStress >= 60 && !state.imbalanceWarned) {
+      state.imbalanceWarned = true;
+      showStatus("IMBALANCE RISING! MATCH Z/X & N/M", "#ff9f1c", 2.0);
+    }
+    if (state.imbalanceStress >= 100) {
+      state.gameOver = true;
+      state.loseReason = "LANE IMBALANCE!";
+      updateHUD();
+      return;
+    }
+
     if (inOptimalZone && state.laneBalanced) {
       state.dualHoldTime = Math.min(4.0, (state.dualHoldTime || 0) + dt);
       if (state.dualHoldTime >= 4.0) {

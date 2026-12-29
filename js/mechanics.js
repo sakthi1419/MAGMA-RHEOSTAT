@@ -38,6 +38,8 @@ export function createMechanicsState(level, startX = 400) {
     laneASpeed: 40,
     laneBSpeed: 28,
     laneBalanced: false,
+    imbalanceStress: 0, // 0..100 fair failure meter for Level 2 dual-lane imbalance
+    imbalanceWarned: false,
     // Delayed shadow buffer storing { t, rheostat, temp, playerX }
     shadowDelay: level.shadowDelay ?? 1.2,
     shadowHistory: [{ t: 0, rheostat: 45, temp: level.ambientHeat, playerX: startX }],
@@ -100,7 +102,19 @@ function updateConveyor(mech, dt) {
     mech.laneBSpeed += (speedB - mech.laneBSpeed) * Math.min(1, dt * 2.5);
     mech.conveyorSpeed = (mech.laneASpeed + mech.laneBSpeed) / 2;
     mech.conveyorOffset = (mech.conveyorOffset + mech.conveyorSpeed * dt) % 28;
-    mech.laneBalanced = Math.abs(mech.laneAResistance - mech.laneBResistance) <= 12;
+    const diff = Math.abs(mech.laneAResistance - mech.laneBResistance);
+    mech.laneBalanced = diff <= 12;
+
+    // Fair imbalance stress with a 1.5s grace window at level start
+    if (mech.elapsed > 1.5) {
+      if (!mech.laneBalanced) {
+        const rate = 5 + (diff - 12) * 0.25;
+        mech.imbalanceStress = Math.min(100, mech.imbalanceStress + rate * dt);
+      } else {
+        mech.imbalanceStress = Math.max(0, mech.imbalanceStress - 14 * dt);
+        if (mech.imbalanceStress < 40) mech.imbalanceWarned = false;
+      }
+    }
 
     for (const ingot of mech.ingots) {
       const spd = ingot.lane === "B" ? mech.laneBSpeed : mech.laneASpeed;
