@@ -2,9 +2,10 @@ import { CONFIG } from "./config.js";
 import { checkDropletCollisions, checkPlayerHazards, checkShadowCollision, validateInteraction } from "./collisions.js";
 import { GameLoop } from "./gameLoop.js";
 import { createHazardSystem, updateMagmaDroplets } from "./hazards.js";
-import { getLevel } from "./levels.js";
+import { getLevel, LEVELS } from "./levels.js";
 import { createMechanicsState, stepMechanics, triggerManualVent } from "./mechanics.js";
 import { LAYOUT, renderScene } from "./renderer.js";
+import { loadSave, recordBestScore, resetSave, writeSave } from "./storage.js";
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -13,13 +14,64 @@ canvas.width = CONFIG.CANVAS_WIDTH;
 canvas.height = CONFIG.CANVAS_HEIGHT;
 ctx.imageSmoothingEnabled = false;
 
+const saveData = loadSave();
+
 const levelLabel = document.getElementById("levelLabel");
 const statusLabel = document.getElementById("statusLabel");
 const fpsLabel = document.getElementById("fpsLabel");
+const btnMenu = document.getElementById("btnMenu");
 const btnStart = document.getElementById("btnStart");
 const btnPause = document.getElementById("btnPause");
 const btnReset = document.getElementById("btnReset");
 const levelButtons = Array.from(document.querySelectorAll(".lvl-btn"));
+
+const menuOverlay = document.getElementById("menuOverlay");
+const screenHome = document.getElementById("screenHome");
+const screenLevels = document.getElementById("screenLevels");
+const screenHow = document.getElementById("screenHow");
+const screenSettings = document.getElementById("screenSettings");
+const levelCards = document.getElementById("levelCards");
+const optTips = document.getElementById("optTips");
+const optDifficulty = document.getElementById("optDifficulty");
+
+optTips.checked = saveData.settings.showTips;
+optDifficulty.value = saveData.settings.difficulty;
+
+function showMenuScreen(target) {
+  menuOverlay.classList.remove("hidden");
+  [screenHome, screenLevels, screenHow, screenSettings].forEach((el) =>
+    el.classList.toggle("hidden", el !== target)
+  );
+  if (target === screenLevels) {
+    renderLevelCards();
+  }
+}
+
+function hideMenu() {
+  menuOverlay.classList.add("hidden");
+}
+
+function renderLevelCards() {
+  levelCards.innerHTML = "";
+  for (const lvl of LEVELS) {
+    const locked = lvl.id > state.unlockedLevel;
+    const best = saveData.bestScores[lvl.id] || 0;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "level-card-btn";
+    btn.disabled = locked;
+    btn.innerHTML = `<span>${lvl.id}. ${lvl.name}${locked ? " (Locked)" : ""}</span><span class="level-card-meta">Best: ${best}</span>`;
+    btn.addEventListener("click", () => {
+      if (!locked) {
+        loadLevel(lvl.id);
+        hideMenu();
+        loop.start();
+        updateHUD();
+      }
+    });
+    levelCards.appendChild(btn);
+  }
+}
 
 const PLAYER_MIN_X = 148;
 const PLAYER_MAX_X = 652;
@@ -54,7 +106,7 @@ const state = {
   score: 0,
   gameOver: false,
   levelWon: false,
-  unlockedLevel: 1,
+  unlockedLevel: saveData.unlockedLevel,
   statusMessage: "",
   statusColor: "#fff4c2",
   statusTimer: 0,
@@ -440,6 +492,9 @@ function update(dt) {
           state.levelWon = true;
           state.score += 200;
           state.unlockedLevel = Math.max(state.unlockedLevel, 2);
+          saveData.unlockedLevel = state.unlockedLevel;
+          recordBestScore(saveData, level.id, state.score);
+          writeSave(saveData);
           showStatus("TRAINING CLEARED! +200 PTS — LVL 2 UNLOCKED", "#49d17c", 3.0);
           updateHUD();
         }
@@ -478,6 +533,9 @@ function update(dt) {
         const nextUnlock = Math.min(CONFIG.TOTAL_LEVELS, level.id + 1);
         state.score += totalReward;
         state.unlockedLevel = Math.max(state.unlockedLevel, nextUnlock);
+        saveData.unlockedLevel = state.unlockedLevel;
+        recordBestScore(saveData, level.id, state.score);
+        writeSave(saveData);
         showStatus(
           level.isFinalStage
             ? `VICTORY! +${baseReward} (+${bonus} BONUS)`
@@ -676,5 +734,42 @@ levelButtons.forEach((btn) => {
   });
 });
 
+  // Menu screen button bindings
+  btnMenu.addEventListener("click", () => {
+    loop.pause();
+    updateHUD();
+    showMenuScreen(screenHome);
+  });
+  document.getElementById("btnPlayMenu").addEventListener("click", () => {
+    hideMenu();
+    loop.start();
+    updateHUD();
+  });
+  document.getElementById("btnLevelsMenu").addEventListener("click", () => showMenuScreen(screenLevels));
+  document.getElementById("btnHowMenu").addEventListener("click", () => showMenuScreen(screenHow));
+  document.getElementById("btnSettingsMenu").addEventListener("click", () => showMenuScreen(screenSettings));
+  document.querySelectorAll(".btn-back").forEach((b) =>
+    b.addEventListener("click", () => showMenuScreen(screenHome))
+  );
+
+  optTips.addEventListener("change", () => {
+    saveData.settings.showTips = optTips.checked;
+    writeSave(saveData);
+  });
+  optDifficulty.addEventListener("change", () => {
+    saveData.settings.difficulty = optDifficulty.value;
+    writeSave(saveData);
+  });
+  document.getElementById("btnClearSave").addEventListener("click", () => {
+    const fresh = resetSave();
+    saveData.unlockedLevel = fresh.unlockedLevel;
+    saveData.bestScores = fresh.bestScores;
+    saveData.settings = fresh.settings;
+    state.unlockedLevel = 1;
+    loadLevel(1);
+    showStatus("SAVED PROGRESS RESET", "#ffcf40");
+  });
+
 // Initial render
 loadLevel(1);
+showMenuScreen(screenHome);
