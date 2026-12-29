@@ -449,7 +449,7 @@ function update(dt) {
     }
   }
 
-  // Level 2 dual-conveyor balance objective, stress feedback & Level 3 unlock
+  // Level 2 & 4 dual-conveyor balance objective (unlocks next level)
   if (level.isDualLane && !state.levelWon) {
     if (state.imbalanceStress >= 60 && !state.imbalanceWarned) {
       state.imbalanceWarned = true;
@@ -462,13 +462,20 @@ function update(dt) {
       return;
     }
 
+    const reqHold = level.id >= 4 ? 6.0 : 4.0;
     if (inOptimalZone && state.laneBalanced) {
-      state.dualHoldTime = Math.min(4.0, (state.dualHoldTime || 0) + dt);
-      if (state.dualHoldTime >= 4.0) {
+      state.dualHoldTime = Math.min(reqHold, (state.dualHoldTime || 0) + dt);
+      if (state.dualHoldTime >= reqHold) {
         state.levelWon = true;
-        state.score += 250;
-        state.unlockedLevel = Math.max(state.unlockedLevel, 3);
-        showStatus("FOUNDRY BALANCED! +250 PTS — LVL 3 UNLOCKED", "#49d17c", 3.0);
+        const reward = level.id >= 4 ? 400 : 250;
+        const nextUnlock = Math.min(CONFIG.TOTAL_LEVELS, level.id + 1);
+        state.score += reward;
+        state.unlockedLevel = Math.max(state.unlockedLevel, nextUnlock);
+        showStatus(
+          `${level.name.toUpperCase()} CLEARED! +${reward} PTS — LVL ${nextUnlock} UNLOCKED`,
+          "#49d17c",
+          3.0
+        );
         updateHUD();
       }
     } else {
@@ -476,8 +483,8 @@ function update(dt) {
     }
   }
 
-  // Level 3 Molten Passage objective: survive 3s trailing shadow & hold optimal flow
-  if (level.isShadowPassage && !state.levelWon) {
+  // Level 3 Molten Passage objective (only when not dual-lane)
+  if (level.isShadowPassage && !level.isDualLane && !state.levelWon) {
     if (inOptimalZone) {
       state.passageHoldTime = Math.min(5.0, (state.passageHoldTime || 0) + dt);
       if (state.passageHoldTime >= 5.0) {
