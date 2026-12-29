@@ -1,18 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Magma Rheostat</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css">
 </head>
+
 <body>
+
   <div class="game-shell">
+
     <header class="game-header">
       <div class="brand">
         <h1>MAGMA RHEOSTAT</h1>
         <span id="levelLabel" class="level-badge">Level 1 / 5</span>
       </div>
+
       <div class="hud-stats">
         <span id="statusLabel">READY</span>
         <span id="fpsLabel">FPS: 0</span>
@@ -20,58 +25,75 @@
     </header>
 
     <main class="canvas-wrapper">
-      <canvas id="gameCanvas" width="800" height="500" aria-label="Magma Rheostat Game Canvas"></canvas>
+      <canvas id="gameCanvas" width="800" height="500">
+      </canvas>
 
-      <div id="menuOverlay" class="menu-overlay" aria-live="polite">
-        <div id="screenHome" class="menu-card">
+      <div id="menuOverlay" class="menu-overlay">
+
+        <!-- Main Menu -->
+        <section id="screenHome" class="menu-card">
           <h2>MAGMA RHEOSTAT</h2>
-          <p class="menu-sub">Regulate volcanic coils, balance conveyors, survive the core.</p>
-          <div class="menu-actions">
-            <button id="btnPlayMenu" type="button" class="primary-btn">Play</button>
-            <button id="btnLevelsMenu" type="button">Level Select</button>
-            <button id="btnHowMenu" type="button">How to Play</button>
-            <button id="btnSettingsMenu" type="button">Settings</button>
-          </div>
-        </div>
+          <p class="menu-sub">
+            Regulate volcanic coils, balance conveyors, survive the core.
+          </p>
 
-        <div id="screenLevels" class="menu-card hidden">
+          <div class="menu-actions">
+            <button id="btnPlayMenu" class="primary-btn">Play</button>
+            <button id="btnLevelsMenu">Level Select</button>
+            <button id="btnHowMenu">How to Play</button>
+            <button id="btnSettingsMenu">Settings</button>
+          </div>
+        </section>
+
+        <!-- Level Selection -->
+        <section id="screenLevels" class="menu-card hidden">
           <h2>LEVEL SELECT</h2>
           <div id="levelCards" class="level-cards"></div>
+
           <div class="menu-actions">
             <button type="button" class="btn-back">Back</button>
           </div>
-        </div>
+        </section>
 
-        <div id="screenHow" class="menu-card hidden">
+        <!-- Instructions -->
+        <section id="screenHow" class="menu-card hidden">
           <h2>HOW TO PLAY</h2>
+
           <ul class="how-list">
-            <li><strong>Move:</strong> <code>A</code>/<code>D</code> or <code>←</code>/<code>→</code> (or click floor deck)</li>
-            <li><strong>Rheostat:</strong> <code>W</code>/<code>S</code> or <code>↑</code>/<code>↓</code> (or drag brass slider)</li>
-            <li><strong>Valves:</strong> <code>1</code>–<code>4</code>, click valve, or walk close + <code>E</code></li>
-            <li><strong>Coolant Vent:</strong> <code>Q</code> or click floor grate (uses Coolant on Lvl 4–5)</li>
-            <li><strong>Dual Lanes (Lvl 2+):</strong> <code>Z</code>/<code>X</code> (Lane A) &amp; <code>N</code>/<code>M</code> (Lane B)</li>
-            <li><strong>Pause / Reset:</strong> <code>P</code> to pause, <code>R</code> to restart level</li>
+            <li><strong>Move:</strong> A / D or Arrow Keys</li>
+            <li><strong>Rheostat:</strong> W / S or Up / Down</li>
+            <li><strong>Valves:</strong> 1–4 or E near a valve</li>
+            <li><strong>Coolant Vent:</strong> Q</li>
+            <li><strong>Dual Lanes:</strong> Z / X and N / M</li>
+            <li><strong>Pause:</strong> P</li>
+            <li><strong>Restart:</strong> R</li>
           </ul>
+
           <div class="menu-actions">
             <button type="button" class="btn-back">Back</button>
           </div>
-        </div>
+        </section>
 
-        <div id="screenSettings" class="menu-card hidden">
+        <!-- Settings -->
+        <section id="screenSettings" class="menu-card hidden">
           <h2>SETTINGS</h2>
+
           <div class="settings-list">
             <label class="setting-row">
               <span>Ambient Music</span>
-              <input id="optMusic" type="checkbox" checked />
+              <input id="optMusic" type="checkbox" checked>
             </label>
+
             <label class="setting-row">
-              <span>Sound Effects (SFX)</span>
-              <input id="optSfx" type="checkbox" checked />
+              <span>Sound Effects</span>
+              <input id="optSfx" type="checkbox" checked>
             </label>
+
             <label class="setting-row">
               <span>Show Objective Tips</span>
-              <input id="optTips" type="checkbox" checked />
+              <input id="optTips" type="checkbox" checked>
             </label>
+
             <label class="setting-row">
               <span>Difficulty</span>
               <select id="optDifficulty">
@@ -80,31 +102,42 @@
               </select>
             </label>
           </div>
+
           <div class="menu-actions">
-            <button id="btnClearSave" type="button" class="danger-btn">Reset Saved Progress</button>
+            <button id="btnClearSave" class="danger-btn">
+              Reset Saved Progress
+            </button>
             <button type="button" class="btn-back">Back</button>
           </div>
-        </div>
+        </section>
+
       </div>
     </main>
 
+    <!-- Game Controls -->
     <footer class="game-controls">
+
       <div class="control-group">
-        <button id="btnMenu" type="button">Menu</button>
-        <button id="btnStart" type="button">Start</button>
-        <button id="btnPause" type="button" disabled>Pause</button>
-        <button id="btnReset" type="button">Reset</button>
+        <button id="btnMenu">Menu</button>
+        <button id="btnStart">Start</button>
+        <button id="btnPause" disabled>Pause</button>
+        <button id="btnReset">Reset</button>
       </div>
-      <div class="level-select" role="group" aria-label="Level selection">
-        <button type="button" class="lvl-btn active" data-level="1">1</button>
-        <button type="button" class="lvl-btn" data-level="2">2</button>
-        <button type="button" class="lvl-btn" data-level="3">3</button>
-        <button type="button" class="lvl-btn" data-level="4">4</button>
-        <button type="button" class="lvl-btn" data-level="5">5</button>
+
+      <div class="level-select">
+        <button class="lvl-btn active" data-level="1">1</button>
+        <button class="lvl-btn" data-level="2">2</button>
+        <button class="lvl-btn" data-level="3">3</button>
+        <button class="lvl-btn" data-level="4">4</button>
+        <button class="lvl-btn" data-level="5">5</button>
       </div>
+
     </footer>
+
   </div>
 
   <script type="module" src="js/main.js"></script>
+
 </body>
+
 </html>
