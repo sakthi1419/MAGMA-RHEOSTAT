@@ -89,6 +89,25 @@ export function checkShadowCollision(player, shadow, elapsed, { grace = 3.5 } = 
   return { hit: false, type: null, source: null, message: "" };
 }
 
+export function checkDropletCollisions(player, droplets) {
+  if (!droplets || droplets.length === 0) {
+    return { hit: false, type: null, source: null, message: "" };
+  }
+  const pBox = getPlayerBounds(player);
+  for (const d of droplets) {
+    const dBox = { x: d.x - d.size / 2, y: d.y, w: d.size, h: d.size };
+    if (rectsOverlap(pBox, dBox)) {
+      return {
+        hit: true,
+        type: "droplet",
+        source: d,
+        message: "MAGMA DROPLET HIT!",
+      };
+    }
+  }
+  return { hit: false, type: null, source: null, message: "" };
+}
+
 export function checkPlayerHazards(player, ingots, vents) {
   const pBox = getPlayerBounds(player);
 

@@ -1,6 +1,7 @@
 import { CONFIG } from "./config.js";
-import { checkPlayerHazards, checkShadowCollision, validateInteraction } from "./collisions.js";
+import { checkDropletCollisions, checkPlayerHazards, checkShadowCollision, validateInteraction } from "./collisions.js";
 import { GameLoop } from "./gameLoop.js";
+import { createHazardSystem, updateMagmaDroplets } from "./hazards.js";
 import { getLevel } from "./levels.js";
 import { createMechanicsState, stepMechanics, triggerManualVent } from "./mechanics.js";
 import { LAYOUT, renderScene } from "./renderer.js";
@@ -292,6 +293,8 @@ function loadLevel(levelNumber) {
   };
   state.dualHoldTime = 0;
   state.passageHoldTime = 0;
+  state.hazards = createHazardSystem();
+  state.droplets = state.hazards.droplets;
   state.nearbyTarget = findNearbyTarget();
   updateHUD();
   render();
@@ -370,13 +373,32 @@ function update(dt) {
     onVentBurst: (v) => spawnSteamBurst(v.x, v.y),
   });
 
-  // Sprite collision checks against active vents and superheated ingots
+  // Step falling magma droplets with gravity & splash particles
+  updateMagmaDroplets(state.hazards, level, dt, {
+    onSplash: (sx, sy) => {
+      for (let i = 0; i < 4; i++) {
+        state.particles.push({
+          x: sx,
+          y: sy - 2,
+          vx: (Math.random() - 0.5) * 60,
+          vy: -30 - Math.random() * 40,
+          size: 3,
+          color: level.lavaBright,
+          life: 0.45,
+          maxLife: 0.45,
+        });
+      }
+    },
+  });
+
+  // Sprite collision checks against active vents, superheated ingots, droplets, and 3s shadow
   if (state.player.invulnTimer <= 0) {
     const hazard = checkPlayerHazards(state.player, state.ingots, state.vents);
+    const dropletHit = checkDropletCollisions(state.player, state.droplets);
     const shadowHit = level.isShadowPassage
       ? checkShadowCollision(state.player, state.shadow, state.elapsed)
       : { hit: false };
-    const hitEvent = hazard.hit ? hazard : shadowHit;
+    const hitEvent = hazard.hit ? hazard : dropletHit.hit ? dropletHit : shadowHit;
     if (hitEvent.hit) {
       state.health = Math.max(0, state.health - 1);
       state.player.invulnTimer = 1.4;

@@ -647,6 +647,21 @@ function drawShadowPassageGuide(ctx, level, state) {
   pxRect(ctx, boxX + 24, boxY + 29, Math.round((boxW - 48) * pct), 6, "#49d17c");
 }
 
+function drawDroplets(ctx, droplets, level) {
+  if (!droplets || droplets.length === 0) return;
+  for (const d of droplets) {
+    // Landing warning shadow on the basalt floor
+    const progress = Math.max(0, Math.min(1, (d.y - 86) / (294 - 86)));
+    ctx.globalAlpha = 0.25 + progress * 0.45;
+    pxRect(ctx, d.x - 8, 290, 16, 4, "#ff4d4d");
+    ctx.globalAlpha = 1;
+
+    // Falling magma droplet body & hot core
+    pxRect(ctx, d.x - 5, d.y, 10, 10, level.accent);
+    pxRect(ctx, d.x - 3, d.y + 2, 6, 6, level.lavaBright);
+  }
+}
+
 export function renderScene(ctx, level, state, { isPaused = false } = {}) {
   ctx.imageSmoothingEnabled = false;
 
@@ -656,6 +671,7 @@ export function renderScene(ctx, level, state, { isPaused = false } = {}) {
   drawValves(ctx, state.valves, state.hoveredId);
   drawVents(ctx, state.vents, state.hoveredId);
   drawDelayedShadow(ctx, state.shadow, state.player.y, Boolean(level.isShadowPassage), state.elapsed);
+  drawDroplets(ctx, state.droplets, level);
   drawPlayer(ctx, state.player, state.elapsed);
   drawInteractPrompt(ctx, state.nearbyTarget);
   drawParticles(ctx, state.particles);
