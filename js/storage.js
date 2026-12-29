@@ -4,6 +4,8 @@ const DEFAULT_SAVE = {
   unlockedLevel: 1,
   bestScores: {},
   settings: {
+    music: true,
+    sfx: true,
     showGrid: true,
     showTips: true,
     difficulty: "normal",

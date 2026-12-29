@@ -1,3 +1,4 @@
+import { AudioEngine } from "./audio.js";
 import { CONFIG } from "./config.js";
 import { checkDropletCollisions, checkPlayerHazards, checkShadowCollision, validateInteraction } from "./collisions.js";
 import { GameLoop } from "./gameLoop.js";
@@ -15,6 +16,14 @@ canvas.height = CONFIG.CANVAS_HEIGHT;
 ctx.imageSmoothingEnabled = false;
 
 const saveData = loadSave();
+const audio = new AudioEngine();
+audio.setMusicEnabled(saveData.settings.music);
+audio.setSfxEnabled(saveData.settings.sfx);
+
+const optMusic = document.getElementById("optMusic");
+const optSfx = document.getElementById("optSfx");
+if (optMusic) optMusic.checked = saveData.settings.music;
+if (optSfx) optSfx.checked = saveData.settings.sfx;
 
 const levelLabel = document.getElementById("levelLabel");
 const statusLabel = document.getElementById("statusLabel");
@@ -205,6 +214,7 @@ function triggerVent(vent, { requireRange = false } = {}) {
     return;
   }
   if (triggerManualVent(vent, state)) {
+    audio.playVent();
     spawnSteamBurst(vent.x, vent.y);
     showStatus("COOLANT VENT ACTIVATED", "#8ad8e8");
   }
@@ -226,6 +236,7 @@ function toggleValve(valve, { requireRange = false } = {}) {
     return;
   }
   valve.open = !valve.open;
+  audio.playValve();
   if (state.training) {
     state.training.toggledValve = true;
   }
@@ -741,6 +752,7 @@ levelButtons.forEach((btn) => {
     showMenuScreen(screenHome);
   });
   document.getElementById("btnPlayMenu").addEventListener("click", () => {
+    audio.startMusic();
     hideMenu();
     loop.start();
     updateHUD();
@@ -752,6 +764,20 @@ levelButtons.forEach((btn) => {
     b.addEventListener("click", () => showMenuScreen(screenHome))
   );
 
+  if (optMusic) {
+    optMusic.addEventListener("change", () => {
+      saveData.settings.music = optMusic.checked;
+      audio.setMusicEnabled(optMusic.checked);
+      writeSave(saveData);
+    });
+  }
+  if (optSfx) {
+    optSfx.addEventListener("change", () => {
+      saveData.settings.sfx = optSfx.checked;
+      audio.setSfxEnabled(optSfx.checked);
+      writeSave(saveData);
+    });
+  }
   optTips.addEventListener("change", () => {
     saveData.settings.showTips = optTips.checked;
     writeSave(saveData);
