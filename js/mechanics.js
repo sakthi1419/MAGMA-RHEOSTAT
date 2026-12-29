@@ -40,6 +40,8 @@ export function createMechanicsState(level, startX = 400) {
     laneBalanced: false,
     imbalanceStress: 0, // 0..100 fair failure meter for Level 2 dual-lane imbalance
     imbalanceWarned: false,
+    usesCoolant: Boolean(level.usesCoolant),
+    coolant: 100, // Resource pool consumed by manual venting on Level 4+
     // Delayed shadow buffer storing { t, rheostat, temp, playerX }
     shadowDelay: level.shadowDelay ?? 1.2,
     shadowHistory: [{ t: 0, rheostat: 45, temp: level.ambientHeat, playerX: startX }],
@@ -59,6 +61,10 @@ export function createMechanicsState(level, startX = 400) {
 
 export function triggerManualVent(vent, mech) {
   if (vent.manualCooldown > 0) return false;
+  if (mech.usesCoolant && mech.coolant < 35) return false;
+  if (mech.usesCoolant) {
+    mech.coolant = Math.max(0, mech.coolant - 35);
+  }
   vent.phase = "active";
   vent.timer = 0;
   vent.manualCooldown = 2.5;
@@ -198,6 +204,10 @@ function updateCyclingVents(mech, dt, onVentBurst) {
 
 export function stepMechanics(mech, level, valves, playerX, dt, { onVentBurst } = {}) {
   mech.elapsed += dt;
+  if (mech.usesCoolant) {
+    const regen = mech.temperature <= level.targetMax ? 12 : 7;
+    mech.coolant = Math.min(100, mech.coolant + regen * dt);
+  }
   updateCrustAndCoil(mech, level, valves, dt);
   updateConveyor(mech, dt);
   updateDelayedShadow(mech, playerX);

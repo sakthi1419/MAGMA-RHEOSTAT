@@ -358,8 +358,11 @@ function drawTopHUD(ctx, level, state, isPaused) {
   ctx.fillStyle = "#cbb3a6";
   ctx.font = "bold 10px ui-monospace, monospace";
   ctx.textAlign = "left";
+  const coolantText = state.usesCoolant
+    ? `  |  COOLANT ${Math.round(state.coolant || 0)}%`
+    : "";
   ctx.fillText(
-    `CRUST ${Math.round((state.crustThickness || 0) * 100)}%  |  COIL ${Math.round(state.coilResistance || 0)}Ω  |  CONVEYOR ${Math.round(state.conveyorSpeed || 0)} m/s`,
+    `CRUST ${Math.round((state.crustThickness || 0) * 100)}%  |  COIL ${Math.round(state.coilResistance || 0)}Ω  |  CONVEYOR ${Math.round(state.conveyorSpeed || 0)} m/s${coolantText}`,
     18,
     58
   );
