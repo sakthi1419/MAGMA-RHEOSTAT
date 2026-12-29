@@ -14,6 +14,10 @@ export const LEVELS = [
     targetMin: 40,
     targetMax: 60,
     ambientHeat: 25,
+    baseResistance: 30,
+    shadowDelay: 1.0,
+    ventCyclePeriod: 6.0,
+    ventActiveDuration: 1.2,
     valves: [
       { id: "v1", x: 250, y: 205, power: 18, open: true },
       { id: "v2", x: 540, y: 205, power: 14, open: false },

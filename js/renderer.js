@@ -118,17 +118,34 @@ function drawPipesAndChambers(ctx, level, state, time) {
   const pipeH = 38;
   drawBevelBox(ctx, 112, pipeY, 576, pipeH, "#45332d", "#6e5248", "#261a16");
 
-  // Animated molten flow window inside pipe
-  const flowSpeed = 40 + state.rheostat * 1.4;
+  // Animated molten flow window inside pipe (driven by conveyor speed)
   const flowColor = state.temperature > level.targetMax ? "#ff4020" : level.accent;
   pxRect(ctx, 120, pipeY + 12, 560, 14, "#1c0e0b");
+  const offset = Math.floor(state.conveyorOffset || 0);
   for (let x = 120; x < 676; x += 28) {
-    const offset = Math.floor((time * flowSpeed) % 28);
     const segX = x + offset;
     if (segX < 670) {
       const segW = Math.min(16, 676 - segX);
       pxRect(ctx, segX, pipeY + 14, segW, 10, flowColor);
       pxRect(ctx, segX, pipeY + 14, Math.max(4, segW - 6), 4, level.lavaBright);
+    }
+  }
+
+  // Basalt crust layer along the top inside edge of the conduit pipe
+  const crustH = Math.round((state.crustThickness || 0.5) * 8);
+  if (crustH > 0) {
+    pxRect(ctx, 120, pipeY + 12, 560, crustH, "#3b2c2a");
+  }
+
+  // Conveyor basalt ingots moving across the deck
+  if (state.ingots) {
+    for (const ing of state.ingots) {
+      const ix = Math.round(ing.x);
+      drawBevelBox(ctx, ix - 10, 278, 20, 14, "#3b2a26", "#6e5248", "#1f1512");
+      pxRect(ctx, ix - 6, 282, 12, 6, level.accent);
+      if (ing.heat > 0.55) {
+        pxRect(ctx, ix - 4, 282, 8, 2, level.lavaBright);
+      }
     }
   }
 
@@ -217,24 +234,28 @@ function drawVents(ctx, vents, hoveredId) {
     const x = c.x - LAYOUT.VENT_W / 2;
     const y = c.y - LAYOUT.VENT_H / 2;
 
+    const isWarn = c.phase === "warning";
+    const isActive = c.phase === "active";
+
     drawBevelBox(
       ctx,
       x,
       y,
       LAYOUT.VENT_W,
       LAYOUT.VENT_H,
-      isHovered ? "#4f6d75" : "#2d3b3f",
-      isHovered ? "#8ad8e8" : "#567077",
+      isActive ? "#60b8c9" : isWarn ? "#a66c2e" : isHovered ? "#4f6d75" : "#2d3b3f",
+      isActive ? "#c2f6ff" : isWarn ? "#ffcf40" : isHovered ? "#8ad8e8" : "#567077",
       "#182022"
     );
     // Grate slits
     for (let sx = x + 10; sx < x + LAYOUT.VENT_W - 8; sx += 8) {
-      pxRect(ctx, sx, y + 6, 4, 8, "#0f1517");
+      pxRect(ctx, sx, y + 6, 4, 8, isActive ? "#d7f2f8" : "#0f1517");
     }
-    ctx.fillStyle = isHovered ? "#b8f3ff" : "#8ba8b0";
+    const label = isActive ? "ACTIVE" : isWarn ? "WARN" : c.phase === "cooldown" ? "COOL" : "VENT";
+    ctx.fillStyle = isActive ? "#d7f2f8" : isWarn ? "#ffcf40" : isHovered ? "#b8f3ff" : "#8ba8b0";
     ctx.font = "bold 9px ui-monospace, monospace";
     ctx.textAlign = "center";
-    ctx.fillText("VENT", c.x, y - 6);
+    ctx.fillText(label, c.x, y - 6);
   }
 }
 
@@ -323,6 +344,25 @@ function drawTopHUD(ctx, level, state, isPaused) {
     barX + Math.round((Math.max(0, Math.min(100, state.temperature)) / 100) * (barW - 8)) + 2;
   pxRect(ctx, needleX, barY + 2, 4, barH - 4, "#fff2c2");
 
+  // Delayed shadow marker on temp bar
+  if (state.shadow) {
+    const shX =
+      barX + Math.round((Math.max(0, Math.min(100, state.shadow.temp)) / 100) * (barW - 8)) + 2;
+    ctx.globalAlpha = 0.55;
+    pxRect(ctx, shX, barY + 4, 4, barH - 8, "#ff9f1c");
+    ctx.globalAlpha = 1;
+  }
+
+  // Coil resistance & conveyor speed readout strip under top HUD
+  ctx.fillStyle = "#cbb3a6";
+  ctx.font = "bold 10px ui-monospace, monospace";
+  ctx.textAlign = "left";
+  ctx.fillText(
+    `CRUST ${Math.round((state.crustThickness || 0) * 100)}%  |  COIL ${Math.round(state.coilResistance || 0)}Ω  |  CONVEYOR ${Math.round(state.conveyorSpeed || 0)} m/s`,
+    18,
+    58
+  );
+
   // Status text
   const inZone =
     state.temperature >= level.targetMin && state.temperature <= level.targetMax;
@@ -340,6 +380,16 @@ function drawTopHUD(ctx, level, state, isPaused) {
     ctx.textAlign = "center";
     ctx.fillText("PAUSED", w / 2, CONFIG.CANVAS_HEIGHT / 2 + 10);
   }
+}
+
+function drawDelayedShadow(ctx, shadow, playerY) {
+  if (!shadow) return;
+  const sx = Math.round(shadow.playerX);
+  const sy = Math.round(playerY);
+  ctx.globalAlpha = 0.28;
+  pxRect(ctx, sx - 10, sy - 40, 20, 40, "#ffcf40");
+  pxRect(ctx, sx - 12, sy - 34, 24, 4, "#ff5c24");
+  ctx.globalAlpha = 1;
 }
 
 function drawPlayer(ctx, player, time) {
@@ -396,6 +446,7 @@ export function renderScene(ctx, level, state, { isPaused = false } = {}) {
   drawPipesAndChambers(ctx, level, state, state.elapsed);
   drawValves(ctx, state.valves, state.hoveredId);
   drawVents(ctx, state.vents, state.hoveredId);
+  drawDelayedShadow(ctx, state.shadow, state.player.y);
   drawPlayer(ctx, state.player, state.elapsed);
   drawInteractPrompt(ctx, state.nearbyTarget);
   drawParticles(ctx, state.particles);

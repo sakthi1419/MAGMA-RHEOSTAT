@@ -1,6 +1,7 @@
 import { CONFIG } from "./config.js";
 import { GameLoop } from "./gameLoop.js";
 import { getLevel } from "./levels.js";
+import { createMechanicsState, stepMechanics, triggerManualVent } from "./mechanics.js";
 import { LAYOUT, renderScene } from "./renderer.js";
 
 const canvas = document.getElementById("gameCanvas");
@@ -113,8 +114,9 @@ function findNearbyTarget() {
 }
 
 function triggerVent(vent) {
-  state.temperature = Math.max(0, state.temperature - 10);
-  spawnSteamBurst(vent.x, vent.y);
+  if (triggerManualVent(vent, state)) {
+    spawnSteamBurst(vent.x, vent.y);
+  }
 }
 
 function interactWithNearby() {
@@ -187,12 +189,11 @@ function updateHUD() {
 function loadLevel(levelNumber) {
   const clamped = Math.max(1, Math.min(CONFIG.TOTAL_LEVELS, levelNumber));
   const level = getLevel(clamped);
+  const mech = createMechanicsState(level, 400);
+
   state.currentLevel = clamped;
-  state.elapsed = 0;
-  state.rheostat = 45;
-  state.temperature = level.ambientHeat;
+  Object.assign(state, mech);
   state.valves = level.valves.map((v) => ({ ...v }));
-  state.vents = level.vents.map((c) => ({ ...c }));
   state.particles = [];
   state.hoveredId = null;
   state.draggingSlider = false;
@@ -208,7 +209,6 @@ function loadLevel(levelNumber) {
 
 function update(dt) {
   const level = getLevel(state.currentLevel);
-  state.elapsed += dt;
 
   // Player horizontal movement (keyboard)
   let moveDir = 0;
@@ -253,13 +253,10 @@ function update(dt) {
     state.rheostat = Math.max(0, state.rheostat - RHEOSTAT_KEY_SPEED * dt);
   }
 
-  // Target temperature based on ambient heat, rheostat setting, and open valves
-  const valveBoost = state.valves.reduce((sum, v) => sum + (v.open ? v.power : 0), 0);
-  const desiredTemp = Math.min(
-    100,
-    level.ambientHeat + state.rheostat * 0.45 + valveBoost * 0.45
-  );
-  state.temperature += (desiredTemp - state.temperature) * Math.min(1, dt * 1.4);
+  // Step modular mechanics (basalt crust, coil resistance, conveyor, delayed shadow, cycling vents)
+  stepMechanics(state, level, state.valves, state.player.x, dt, {
+    onVentBurst: (v) => spawnSteamBurst(v.x, v.y),
+  });
 
   // Ambient rising ember particles
   state.emberTimer += dt;
