@@ -462,19 +462,21 @@ function update(dt) {
       return;
     }
 
-    const reqHold = level.id >= 4 ? 6.0 : 4.0;
+    const reqHold = level.isFinalStage ? 8.0 : level.id >= 4 ? 6.0 : 4.0;
     if (inOptimalZone && state.laneBalanced) {
       state.dualHoldTime = Math.min(reqHold, (state.dualHoldTime || 0) + dt);
       if (state.dualHoldTime >= reqHold) {
         state.levelWon = true;
-        const reward = level.id >= 4 ? 400 : 250;
+        const reward = level.isFinalStage ? 600 : level.id >= 4 ? 400 : 250;
         const nextUnlock = Math.min(CONFIG.TOTAL_LEVELS, level.id + 1);
         state.score += reward;
         state.unlockedLevel = Math.max(state.unlockedLevel, nextUnlock);
         showStatus(
-          `${level.name.toUpperCase()} CLEARED! +${reward} PTS — LVL ${nextUnlock} UNLOCKED`,
+          level.isFinalStage
+            ? `CORE STABILIZED! VICTORY! +${reward} PTS`
+            : `${level.name.toUpperCase()} CLEARED! +${reward} PTS — LVL ${nextUnlock} UNLOCKED`,
           "#49d17c",
-          3.0
+          3.5
         );
         updateHUD();
       }
