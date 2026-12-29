@@ -387,7 +387,21 @@ function drawTopHUD(ctx, level, state, isPaused) {
     ctx.globalAlpha = 1;
   }
 
-  if (state.gameOver) {
+  if (state.levelWon) {
+    ctx.fillStyle = "rgba(10, 14, 10, 0.72)";
+    ctx.fillRect(0, 0, w, CONFIG.CANVAS_HEIGHT);
+    drawBevelBox(ctx, w / 2 - 155, CONFIG.CANVAS_HEIGHT / 2 - 54, 310, 108, "#18241a", "#49d17c", "#0c140e");
+    ctx.fillStyle = "#49d17c";
+    ctx.font = "bold 24px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("CHAMBER CLEARED!", w / 2, CONFIG.CANVAS_HEIGHT / 2 - 14);
+    ctx.fillStyle = "#f4c430";
+    ctx.font = "bold 14px ui-monospace, monospace";
+    ctx.fillText(`SCORE: ${Math.floor(state.score)}`, w / 2, CONFIG.CANVAS_HEIGHT / 2 + 12);
+    ctx.fillStyle = "#e8d2c3";
+    ctx.font = "bold 11px ui-monospace, monospace";
+    ctx.fillText("Level 2 Unlocked! Press Enter or click 2", w / 2, CONFIG.CANVAS_HEIGHT / 2 + 36);
+  } else if (state.gameOver) {
     ctx.fillStyle = "rgba(10, 6, 5, 0.72)";
     ctx.fillRect(0, 0, w, CONFIG.CANVAS_HEIGHT);
     drawBevelBox(ctx, w / 2 - 140, CONFIG.CANVAS_HEIGHT / 2 - 48, 280, 96, "#241612", "#ff4d4d", "#120b09");

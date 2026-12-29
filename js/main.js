@@ -52,6 +52,8 @@ const state = {
   health: 3,
   score: 0,
   gameOver: false,
+  levelWon: false,
+  unlockedLevel: 1,
   statusMessage: "",
   statusColor: "#fff4c2",
   statusTimer: 0,
@@ -232,7 +234,11 @@ function updateHUD() {
   levelLabel.textContent = `Level ${level.id} / ${CONFIG.TOTAL_LEVELS}: ${level.name}`;
 
   levelButtons.forEach((btn) => {
-    btn.classList.toggle("active", Number(btn.dataset.level) === state.currentLevel);
+    const num = Number(btn.dataset.level);
+    btn.classList.toggle("active", num === state.currentLevel);
+    const locked = num > state.unlockedLevel;
+    btn.disabled = locked;
+    btn.title = locked ? `Clear Level ${num - 1} to unlock` : `Play Level ${num}`;
   });
 
   if (!loop.running) {
@@ -273,6 +279,7 @@ function loadLevel(levelNumber) {
   state.health = 3;
   state.score = 0;
   state.gameOver = false;
+  state.levelWon = false;
   state.statusMessage = "";
   state.statusTimer = 0;
   state.training = {
@@ -288,7 +295,7 @@ function loadLevel(levelNumber) {
 }
 
 function update(dt) {
-  if (state.gameOver) {
+  if (state.gameOver || state.levelWon) {
     fpsLabel.textContent = `FPS: ${loop.fps}`;
     return;
   }
@@ -378,20 +385,26 @@ function update(dt) {
     state.score += dt * 10;
   }
 
-  // Level 1 guided training progression
+  // Level 1 guided training progression with score rewards & Level 2 unlock
   if (level.isTraining && !state.training.complete) {
     if (state.training.step === 0 && state.training.movedRheostat) {
       state.training.step = 1;
-      showStatus("GREAT! NOW TOGGLE A VALVE", "#ffcf40", 1.8);
+      state.score += 50;
+      showStatus("OBJECTIVE 1 DONE! +50 PTS", "#ffcf40", 1.8);
     } else if (state.training.step === 1 && state.training.toggledValve) {
       state.training.step = 2;
-      showStatus("HOLD OPTIMAL FLOW FOR 3s!", "#49d17c", 1.8);
+      state.score += 75;
+      showStatus("OBJECTIVE 2 DONE! +75 PTS", "#49d17c", 1.8);
     } else if (state.training.step === 2) {
       if (inOptimalZone) {
         state.training.holdTime = Math.min(3.0, state.training.holdTime + dt);
         if (state.training.holdTime >= 3.0) {
           state.training.complete = true;
-          showStatus("TRAINING CHAMBER CLEARED!", "#49d17c", 2.5);
+          state.levelWon = true;
+          state.score += 200;
+          state.unlockedLevel = Math.max(state.unlockedLevel, 2);
+          showStatus("TRAINING CLEARED! +200 PTS — LVL 2 UNLOCKED", "#49d17c", 3.0);
+          updateHUD();
         }
       } else {
         state.training.holdTime = Math.max(0, state.training.holdTime - dt * 0.5);
@@ -510,6 +523,11 @@ window.addEventListener("keydown", (e) => {
       updateHUD();
       render();
     }
+  } else if (e.code === "Enter" && state.levelWon) {
+    const nextLevel = Math.min(CONFIG.TOTAL_LEVELS, state.currentLevel + 1);
+    if (nextLevel <= state.unlockedLevel) {
+      loadLevel(nextLevel);
+    }
   } else if (e.code === "KeyR") {
     loop.stop();
     fpsLabel.textContent = "FPS: 0";
@@ -555,7 +573,10 @@ btnReset.addEventListener("click", () => {
 
 levelButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
-    loadLevel(Number(btn.dataset.level));
+    const num = Number(btn.dataset.level);
+    if (num <= state.unlockedLevel) {
+      loadLevel(num);
+    }
   });
 });
 
