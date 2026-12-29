@@ -19,11 +19,25 @@ export function createMechanicsState(level, startX = 400) {
     ingots:
       level.ingotCount === 1
         ? [{ x: 220, heat: 0.35 }]
-        : [
-            { x: 160, heat: 0.35 },
-            { x: 320, heat: 0.55 },
-            { x: 480, heat: 0.45 },
-          ],
+        : level.isDualLane
+          ? [
+              { x: 180, heat: 0.45, lane: "A" },
+              { x: 420, heat: 0.5, lane: "A" },
+              { x: 280, heat: 0.55, lane: "B" },
+              { x: 540, heat: 0.48, lane: "B" },
+            ]
+          : [
+              { x: 160, heat: 0.35 },
+              { x: 320, heat: 0.55 },
+              { x: 480, heat: 0.45 },
+            ],
+    // Dual-lane resistance controls (Level 2+)
+    isDualLane: Boolean(level.isDualLane),
+    laneAResistance: 30,
+    laneBResistance: 58,
+    laneASpeed: 40,
+    laneBSpeed: 28,
+    laneBalanced: false,
     // Delayed shadow buffer storing { t, rheostat, temp, playerX }
     shadowDelay: level.shadowDelay ?? 1.2,
     shadowHistory: [{ t: 0, rheostat: 45, temp: level.ambientHeat, playerX: startX }],
@@ -76,6 +90,27 @@ function updateCrustAndCoil(mech, level, valves, dt) {
 }
 
 function updateConveyor(mech, dt) {
+  if (mech.isDualLane) {
+    const dragA = 1 - mech.laneAResistance * 0.006;
+    const dragB = 1 - mech.laneBResistance * 0.006;
+    const speedA = Math.max(14, (24 + mech.rheostat * 1.45) * dragA);
+    const speedB = Math.max(14, (24 + mech.rheostat * 1.45) * dragB);
+
+    mech.laneASpeed += (speedA - mech.laneASpeed) * Math.min(1, dt * 2.5);
+    mech.laneBSpeed += (speedB - mech.laneBSpeed) * Math.min(1, dt * 2.5);
+    mech.conveyorSpeed = (mech.laneASpeed + mech.laneBSpeed) / 2;
+    mech.conveyorOffset = (mech.conveyorOffset + mech.conveyorSpeed * dt) % 28;
+    mech.laneBalanced = Math.abs(mech.laneAResistance - mech.laneBResistance) <= 12;
+
+    for (const ingot of mech.ingots) {
+      const spd = ingot.lane === "B" ? mech.laneBSpeed : mech.laneASpeed;
+      ingot.x += spd * dt;
+      ingot.heat = Math.max(0.1, Math.min(1, mech.temperature / 100));
+      if (ingot.x > 668) ingot.x = 132;
+    }
+    return;
+  }
+
   // Conveyor speed responds directly to rheostat and inversely to coil resistance
   const resistanceDrag = 1 - mech.coilResistance * 0.0045;
   const targetSpeed = Math.max(12, (20 + mech.rheostat * 1.55) * resistanceDrag);

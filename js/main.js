@@ -289,6 +289,7 @@ function loadLevel(levelNumber) {
     holdTime: 0,
     complete: false,
   };
+  state.dualHoldTime = 0;
   state.nearbyTarget = findNearbyTarget();
   updateHUD();
   render();
@@ -354,6 +355,14 @@ function update(dt) {
     state.training.movedRheostat = true;
   }
 
+  // Dual-lane resistance controls (Level 2+: Z/X for Lane A, N/M for Lane B)
+  if (level.isDualLane) {
+    if (keys.has("KeyZ")) state.laneAResistance = Math.max(10, state.laneAResistance - 40 * dt);
+    if (keys.has("KeyX")) state.laneAResistance = Math.min(90, state.laneAResistance + 40 * dt);
+    if (keys.has("KeyN")) state.laneBResistance = Math.max(10, state.laneBResistance - 40 * dt);
+    if (keys.has("KeyM")) state.laneBResistance = Math.min(90, state.laneBResistance + 40 * dt);
+  }
+
   // Step modular mechanics (basalt crust, coil resistance, conveyor, delayed shadow, cycling vents)
   stepMechanics(state, level, state.valves, state.player.x, dt, {
     onVentBurst: (v) => spawnSteamBurst(v.x, v.y),
@@ -409,6 +418,22 @@ function update(dt) {
       } else {
         state.training.holdTime = Math.max(0, state.training.holdTime - dt * 0.5);
       }
+    }
+  }
+
+  // Level 2 dual-conveyor balance objective & Level 3 unlock
+  if (level.isDualLane && !state.levelWon) {
+    if (inOptimalZone && state.laneBalanced) {
+      state.dualHoldTime = Math.min(4.0, (state.dualHoldTime || 0) + dt);
+      if (state.dualHoldTime >= 4.0) {
+        state.levelWon = true;
+        state.score += 250;
+        state.unlockedLevel = Math.max(state.unlockedLevel, 3);
+        showStatus("FOUNDRY BALANCED! +250 PTS — LVL 3 UNLOCKED", "#49d17c", 3.0);
+        updateHUD();
+      }
+    } else {
+      state.dualHoldTime = Math.max(0, (state.dualHoldTime || 0) - dt * 0.4);
     }
   }
 

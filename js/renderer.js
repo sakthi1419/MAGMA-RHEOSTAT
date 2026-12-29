@@ -141,10 +141,11 @@ function drawPipesAndChambers(ctx, level, state, time) {
   if (state.ingots) {
     for (const ing of state.ingots) {
       const ix = Math.round(ing.x);
-      drawBevelBox(ctx, ix - 10, 278, 20, 14, "#3b2a26", "#6e5248", "#1f1512");
-      pxRect(ctx, ix - 6, 282, 12, 6, level.accent);
+      const iy = ing.lane === "B" ? 256 : 278;
+      drawBevelBox(ctx, ix - 10, iy, 20, 14, "#3b2a26", "#6e5248", "#1f1512");
+      pxRect(ctx, ix - 6, iy + 4, 12, 6, ing.lane === "B" ? "#ff9f1c" : level.accent);
       if (ing.heat > 0.55) {
-        pxRect(ctx, ix - 4, 282, 8, 2, level.lavaBright);
+        pxRect(ctx, ix - 4, iy + 4, 8, 2, level.lavaBright);
       }
     }
   }
@@ -542,6 +543,50 @@ function drawTrainingGuide(ctx, level, training) {
   pxRect(ctx, boxX + 24, boxY + 29, Math.round((boxW - 48) * pct), 6, done ? "#49d17c" : "#ffcf40");
 }
 
+function drawDualLaneGuide(ctx, level, state) {
+  if (!level.isDualLane) return;
+
+  const boxX = 160;
+  const boxY = 82;
+  const boxW = 480;
+  const boxH = 54;
+  const balanced = Boolean(state.laneBalanced);
+  const done = Boolean(state.levelWon);
+
+  drawBevelBox(
+    ctx,
+    boxX,
+    boxY,
+    boxW,
+    boxH,
+    "#1d1411",
+    done || balanced ? "#49d17c" : "#ffa02e",
+    "#0e0807"
+  );
+
+  ctx.font = "bold 10px ui-monospace, monospace";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#ffcf40";
+  ctx.fillText(`LANE A [Z/X]: ${Math.round(state.laneAResistance)}Ω`, boxX + 16, boxY + 20);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#ff9f1c";
+  ctx.fillText(`LANE B [N/M]: ${Math.round(state.laneBResistance)}Ω`, boxX + boxW - 16, boxY + 20);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = balanced ? "#49d17c" : "#ff9f70";
+  const status = done
+    ? "FOUNDRY BALANCED!"
+    : balanced
+      ? `BALANCED — HOLD OPTIMAL FLOW (${(state.dualHoldTime || 0).toFixed(1)}s / 4.0s)`
+      : "MATCH LANE A & B RESISTANCE (WITHIN 12Ω)";
+  ctx.fillText(status, boxX + boxW / 2, boxY + 38);
+
+  const pct = done ? 1 : Math.min(1, (state.dualHoldTime || 0) / 4.0);
+  pxRect(ctx, boxX + 24, boxY + 44, boxW - 48, 4, "#0e0807");
+  pxRect(ctx, boxX + 24, boxY + 44, Math.round((boxW - 48) * pct), 4, "#49d17c");
+}
+
 export function renderScene(ctx, level, state, { isPaused = false } = {}) {
   ctx.imageSmoothingEnabled = false;
 
@@ -556,5 +601,6 @@ export function renderScene(ctx, level, state, { isPaused = false } = {}) {
   drawParticles(ctx, state.particles);
   drawRheostatSlider(ctx, state, level, state.hoveredId);
   drawTrainingGuide(ctx, level, state.training);
+  drawDualLaneGuide(ctx, level, state);
   drawTopHUD(ctx, level, state, isPaused);
 }
