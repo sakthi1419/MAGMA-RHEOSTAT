@@ -16,11 +16,14 @@ export function createMechanicsState(level, startX = 400) {
     coilResistance: level.baseResistance || 40,
     conveyorSpeed: 40,
     conveyorOffset: 0,
-    ingots: [
-      { x: 160, heat: 0.35 },
-      { x: 320, heat: 0.55 },
-      { x: 480, heat: 0.45 },
-    ],
+    ingots:
+      level.ingotCount === 1
+        ? [{ x: 220, heat: 0.35 }]
+        : [
+            { x: 160, heat: 0.35 },
+            { x: 320, heat: 0.55 },
+            { x: 480, heat: 0.45 },
+          ],
     // Delayed shadow buffer storing { t, rheostat, temp, playerX }
     shadowDelay: level.shadowDelay ?? 1.2,
     shadowHistory: [{ t: 0, rheostat: 45, temp: level.ambientHeat, playerX: startX }],

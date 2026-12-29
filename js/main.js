@@ -55,6 +55,13 @@ const state = {
   statusMessage: "",
   statusColor: "#fff4c2",
   statusTimer: 0,
+  training: {
+    step: 0,
+    movedRheostat: false,
+    toggledValve: false,
+    holdTime: 0,
+    complete: false,
+  },
 };
 
 function showStatus(message, color = "#fff4c2", duration = 1.6) {
@@ -164,6 +171,9 @@ function toggleValve(valve, { requireRange = false } = {}) {
     return;
   }
   valve.open = !valve.open;
+  if (state.training) {
+    state.training.toggledValve = true;
+  }
   showStatus(valve.open ? "VALVE OPENED" : "VALVE SHUT", "#49d17c");
 }
 
@@ -265,6 +275,13 @@ function loadLevel(levelNumber) {
   state.gameOver = false;
   state.statusMessage = "";
   state.statusTimer = 0;
+  state.training = {
+    step: 0,
+    movedRheostat: false,
+    toggledValve: false,
+    holdTime: 0,
+    complete: false,
+  };
   state.nearbyTarget = findNearbyTarget();
   updateHUD();
   render();
@@ -323,9 +340,11 @@ function update(dt) {
   // Keyboard rheostat adjustment (W/S or Up/Down)
   if (keys.has("ArrowUp") || keys.has("KeyW")) {
     state.rheostat = Math.min(100, state.rheostat + RHEOSTAT_KEY_SPEED * dt);
+    state.training.movedRheostat = true;
   }
   if (keys.has("ArrowDown") || keys.has("KeyS")) {
     state.rheostat = Math.max(0, state.rheostat - RHEOSTAT_KEY_SPEED * dt);
+    state.training.movedRheostat = true;
   }
 
   // Step modular mechanics (basalt crust, coil resistance, conveyor, delayed shadow, cycling vents)
@@ -353,8 +372,31 @@ function update(dt) {
   }
 
   // Score climbs steadily when temperature stays in the target optimal zone
-  if (state.temperature >= level.targetMin && state.temperature <= level.targetMax) {
+  const inOptimalZone =
+    state.temperature >= level.targetMin && state.temperature <= level.targetMax;
+  if (inOptimalZone) {
     state.score += dt * 10;
+  }
+
+  // Level 1 guided training progression
+  if (level.isTraining && !state.training.complete) {
+    if (state.training.step === 0 && state.training.movedRheostat) {
+      state.training.step = 1;
+      showStatus("GREAT! NOW TOGGLE A VALVE", "#ffcf40", 1.8);
+    } else if (state.training.step === 1 && state.training.toggledValve) {
+      state.training.step = 2;
+      showStatus("HOLD OPTIMAL FLOW FOR 3s!", "#49d17c", 1.8);
+    } else if (state.training.step === 2) {
+      if (inOptimalZone) {
+        state.training.holdTime = Math.min(3.0, state.training.holdTime + dt);
+        if (state.training.holdTime >= 3.0) {
+          state.training.complete = true;
+          showStatus("TRAINING CHAMBER CLEARED!", "#49d17c", 2.5);
+        }
+      } else {
+        state.training.holdTime = Math.max(0, state.training.holdTime - dt * 0.5);
+      }
+    }
   }
 
   // Ambient rising ember particles
@@ -390,6 +432,7 @@ const loop = new GameLoop({
 function setRheostatFromX(x) {
   const ratio = (x - LAYOUT.SLIDER_X) / LAYOUT.SLIDER_W;
   state.rheostat = Math.max(0, Math.min(100, ratio * 100));
+  state.training.movedRheostat = true;
 }
 
 // Mouse / pointer controls

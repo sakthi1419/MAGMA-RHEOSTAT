@@ -478,6 +478,56 @@ function drawInteractPrompt(ctx, target) {
   ctx.fillText("E", x, y);
 }
 
+function drawTrainingGuide(ctx, level, training) {
+  if (!level.isTraining || !training) return;
+
+  const boxX = 180;
+  const boxY = 88;
+  const boxW = 440;
+  const boxH = 44;
+
+  const done = training.complete;
+  drawBevelBox(
+    ctx,
+    boxX,
+    boxY,
+    boxW,
+    boxH,
+    "#1d1411",
+    done ? "#49d17c" : "#d4a046",
+    "#0e0807"
+  );
+
+  ctx.textAlign = "center";
+  ctx.font = "bold 11px ui-monospace, monospace";
+  ctx.fillStyle = done ? "#49d17c" : "#ffcf40";
+
+  let text = "";
+  if (done) {
+    text = "TRAINING COMPLETE! Click Level 2 when ready.";
+  } else if (training.step === 0) {
+    text = "STEP 1/3: Drag the Rheostat or press W/S to adjust heat.";
+  } else if (training.step === 1) {
+    text = "STEP 2/3: Toggle a Valve (click it, press 1/2, or walk + E).";
+  } else {
+    text = `STEP 3/3: Hold Optimal Flow (${training.holdTime.toFixed(1)}s / 3.0s) safely!`;
+  }
+
+  ctx.fillText(text, boxX + boxW / 2, boxY + 20);
+
+  // Small progress bar inside guide box
+  const pct = done
+    ? 1
+    : training.step === 0
+      ? 0.15
+      : training.step === 1
+        ? 0.45
+        : Math.min(1, 0.5 + (training.holdTime / 3.0) * 0.5);
+
+  pxRect(ctx, boxX + 24, boxY + 29, boxW - 48, 6, "#0e0807");
+  pxRect(ctx, boxX + 24, boxY + 29, Math.round((boxW - 48) * pct), 6, done ? "#49d17c" : "#ffcf40");
+}
+
 export function renderScene(ctx, level, state, { isPaused = false } = {}) {
   ctx.imageSmoothingEnabled = false;
 
@@ -491,5 +541,6 @@ export function renderScene(ctx, level, state, { isPaused = false } = {}) {
   drawInteractPrompt(ctx, state.nearbyTarget);
   drawParticles(ctx, state.particles);
   drawRheostatSlider(ctx, state, level, state.hoveredId);
+  drawTrainingGuide(ctx, level, state.training);
   drawTopHUD(ctx, level, state, isPaused);
 }
