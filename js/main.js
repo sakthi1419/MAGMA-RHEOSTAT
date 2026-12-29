@@ -467,16 +467,23 @@ function update(dt) {
       state.dualHoldTime = Math.min(reqHold, (state.dualHoldTime || 0) + dt);
       if (state.dualHoldTime >= reqHold) {
         state.levelWon = true;
-        const reward = level.isFinalStage ? 600 : level.id >= 4 ? 400 : 250;
+        const baseReward = level.isFinalStage ? 600 : level.id >= 4 ? 400 : 250;
+        let bonus = 0;
+        if (level.isFinalStage) {
+          bonus += state.health * 50;
+          if (state.health === 3) bonus += 300; // No-damage bonus
+          if ((state.coolant || 0) >= 50) bonus += 150; // Coolant efficiency bonus
+        }
+        const totalReward = baseReward + bonus;
         const nextUnlock = Math.min(CONFIG.TOTAL_LEVELS, level.id + 1);
-        state.score += reward;
+        state.score += totalReward;
         state.unlockedLevel = Math.max(state.unlockedLevel, nextUnlock);
         showStatus(
           level.isFinalStage
-            ? `CORE STABILIZED! VICTORY! +${reward} PTS`
-            : `${level.name.toUpperCase()} CLEARED! +${reward} PTS — LVL ${nextUnlock} UNLOCKED`,
+            ? `VICTORY! +${baseReward} (+${bonus} BONUS)`
+            : `${level.name.toUpperCase()} CLEARED! +${totalReward} PTS — LVL ${nextUnlock} UNLOCKED`,
           "#49d17c",
-          3.5
+          3.8
         );
         updateHUD();
       }
