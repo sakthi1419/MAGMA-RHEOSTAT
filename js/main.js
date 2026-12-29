@@ -18,6 +18,15 @@ const btnPause = document.getElementById("btnPause");
 const btnReset = document.getElementById("btnReset");
 const levelButtons = Array.from(document.querySelectorAll(".lvl-btn"));
 
+const PLAYER_MIN_X = 148;
+const PLAYER_MAX_X = 652;
+const PLAYER_Y = 294;
+const PLAYER_SPEED = 220;
+const INTERACT_RANGE = 56;
+const RHEOSTAT_KEY_SPEED = 45;
+
+const keys = new Set();
+
 const state = {
   currentLevel: 1,
   elapsed: 0,
@@ -29,6 +38,14 @@ const state = {
   hoveredId: null,
   draggingSlider: false,
   emberTimer: 0,
+  player: {
+    x: 400,
+    y: PLAYER_Y,
+    facing: 1,
+    moving: false,
+    targetX: null,
+  },
+  nearbyTarget: null,
 };
 
 function getCanvasCoords(event) {
@@ -40,7 +57,6 @@ function getCanvasCoords(event) {
 }
 
 function hitTest(x, y) {
-  // Check slider bar
   if (
     x >= LAYOUT.SLIDER_X - 14 &&
     x <= LAYOUT.SLIDER_X + LAYOUT.SLIDER_W + 14 &&
@@ -50,28 +66,67 @@ function hitTest(x, y) {
     return "slider";
   }
 
-  // Check valves
   for (const v of state.valves) {
     const dx = x - v.x;
     const dy = y - v.y;
-    if (dx * dx + dy * dy <= (LAYOUT.VALVE_R + 4) * (LAYOUT.VALVE_R + 4)) {
+    if (dx * dx + dy * dy <= (LAYOUT.VALVE_R + 6) * (LAYOUT.VALVE_R + 6)) {
       return v.id;
     }
   }
 
-  // Check coolant vents
   for (const c of state.vents) {
     if (
-      x >= c.x - LAYOUT.VENT_W / 2 &&
-      x <= c.x + LAYOUT.VENT_W / 2 &&
-      y >= c.y - LAYOUT.VENT_H / 2 &&
-      y <= c.y + LAYOUT.VENT_H / 2
+      x >= c.x - LAYOUT.VENT_W / 2 - 4 &&
+      x <= c.x + LAYOUT.VENT_W / 2 + 4 &&
+      y >= c.y - LAYOUT.VENT_H / 2 - 4 &&
+      y <= c.y + LAYOUT.VENT_H / 2 + 4
     ) {
       return c.id;
     }
   }
 
   return null;
+}
+
+function findNearbyTarget() {
+  let best = null;
+  let bestDist = INTERACT_RANGE;
+  const px = state.player.x;
+
+  for (const v of state.valves) {
+    const dist = Math.abs(v.x - px);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = { type: "valve", ref: v, x: v.x, y: v.y };
+    }
+  }
+
+  for (const c of state.vents) {
+    const dist = Math.abs(c.x - px);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = { type: "vent", ref: c, x: c.x, y: c.y };
+    }
+  }
+
+  return best;
+}
+
+function triggerVent(vent) {
+  state.temperature = Math.max(0, state.temperature - 10);
+  spawnSteamBurst(vent.x, vent.y);
+}
+
+function interactWithNearby() {
+  const target = state.nearbyTarget || findNearbyTarget();
+  if (!target) return;
+
+  if (target.type === "valve") {
+    target.ref.open = !target.ref.open;
+  } else if (target.type === "vent") {
+    triggerVent(target.ref);
+  }
+  render();
 }
 
 function spawnEmber() {
@@ -141,6 +196,12 @@ function loadLevel(levelNumber) {
   state.particles = [];
   state.hoveredId = null;
   state.draggingSlider = false;
+  state.player.x = 400;
+  state.player.y = PLAYER_Y;
+  state.player.facing = 1;
+  state.player.moving = false;
+  state.player.targetX = null;
+  state.nearbyTarget = findNearbyTarget();
   updateHUD();
   render();
 }
@@ -148,6 +209,49 @@ function loadLevel(levelNumber) {
 function update(dt) {
   const level = getLevel(state.currentLevel);
   state.elapsed += dt;
+
+  // Player horizontal movement (keyboard)
+  let moveDir = 0;
+  if (keys.has("ArrowLeft") || keys.has("KeyA")) moveDir -= 1;
+  if (keys.has("ArrowRight") || keys.has("KeyD")) moveDir += 1;
+
+  if (moveDir !== 0) {
+    state.player.targetX = null;
+    state.player.x = Math.max(
+      PLAYER_MIN_X,
+      Math.min(PLAYER_MAX_X, state.player.x + moveDir * PLAYER_SPEED * dt)
+    );
+    state.player.facing = moveDir;
+    state.player.moving = true;
+  } else if (state.player.targetX !== null) {
+    // Click-to-walk on the deck
+    const dx = state.player.targetX - state.player.x;
+    if (Math.abs(dx) <= 4) {
+      state.player.x = state.player.targetX;
+      state.player.targetX = null;
+      state.player.moving = false;
+    } else {
+      const dir = Math.sign(dx);
+      state.player.x = Math.max(
+        PLAYER_MIN_X,
+        Math.min(PLAYER_MAX_X, state.player.x + dir * PLAYER_SPEED * dt)
+      );
+      state.player.facing = dir;
+      state.player.moving = true;
+    }
+  } else {
+    state.player.moving = false;
+  }
+
+  state.nearbyTarget = findNearbyTarget();
+
+  // Keyboard rheostat adjustment (W/S or Up/Down)
+  if (keys.has("ArrowUp") || keys.has("KeyW")) {
+    state.rheostat = Math.min(100, state.rheostat + RHEOSTAT_KEY_SPEED * dt);
+  }
+  if (keys.has("ArrowDown") || keys.has("KeyS")) {
+    state.rheostat = Math.max(0, state.rheostat - RHEOSTAT_KEY_SPEED * dt);
+  }
 
   // Target temperature based on ambient heat, rheostat setting, and open valves
   const valveBoost = state.valves.reduce((sum, v) => sum + (v.open ? v.power : 0), 0);
@@ -187,15 +291,16 @@ const loop = new GameLoop({
   maxDt: CONFIG.MAX_DT,
 });
 
-// Pointer interactions for rheostat slider, brass valves, and coolant vents
 function setRheostatFromX(x) {
   const ratio = (x - LAYOUT.SLIDER_X) / LAYOUT.SLIDER_W;
   state.rheostat = Math.max(0, Math.min(100, ratio * 100));
 }
 
+// Mouse / pointer controls
 canvas.addEventListener("pointerdown", (e) => {
   const { x, y } = getCanvasCoords(e);
   const hit = hitTest(x, y);
+
   if (hit === "slider") {
     state.draggingSlider = true;
     setRheostatFromX(x);
@@ -212,9 +317,14 @@ canvas.addEventListener("pointerdown", (e) => {
 
   const vent = state.vents.find((c) => c.id === hit);
   if (vent) {
-    state.temperature = Math.max(0, state.temperature - 10);
-    spawnSteamBurst(vent.x, vent.y);
+    triggerVent(vent);
     render();
+    return;
+  }
+
+  // Click on the basalt deck to walk the player there
+  if (y >= 240 && y <= 340) {
+    state.player.targetX = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, x));
   }
 });
 
@@ -234,6 +344,52 @@ canvas.addEventListener("pointermove", (e) => {
 window.addEventListener("pointerup", () => {
   state.draggingSlider = false;
   canvas.style.cursor = state.hoveredId ? "pointer" : "default";
+});
+
+// Keyboard controls
+window.addEventListener("keydown", (e) => {
+  if (
+    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)
+  ) {
+    e.preventDefault();
+  }
+
+  if (e.repeat) return;
+  keys.add(e.code);
+
+  if (e.code === "KeyE" || e.code === "Space") {
+    interactWithNearby();
+  } else if (e.code === "KeyQ" && state.vents.length > 0) {
+    const nearestVent = state.vents.reduce((a, b) =>
+      Math.abs(a.x - state.player.x) < Math.abs(b.x - state.player.x) ? a : b
+    );
+    triggerVent(nearestVent);
+    render();
+  } else if (e.code === "KeyP") {
+    if (loop.running) {
+      loop.paused ? loop.resume() : loop.pause();
+      updateHUD();
+      render();
+    }
+  } else if (e.code === "KeyR") {
+    loop.stop();
+    fpsLabel.textContent = "FPS: 0";
+    loadLevel(state.currentLevel);
+  } else if (e.code.startsWith("Digit")) {
+    const idx = Number(e.code.replace("Digit", "")) - 1;
+    if (idx >= 0 && idx < state.valves.length) {
+      state.valves[idx].open = !state.valves[idx].open;
+      render();
+    }
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  keys.delete(e.code);
+});
+
+window.addEventListener("blur", () => {
+  keys.clear();
 });
 
 // UI controls

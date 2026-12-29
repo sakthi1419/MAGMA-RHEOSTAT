@@ -342,6 +342,52 @@ function drawTopHUD(ctx, level, state, isPaused) {
   }
 }
 
+function drawPlayer(ctx, player, time) {
+  if (!player) return;
+  const x = Math.round(player.x);
+  const y = Math.round(player.y);
+  const dir = player.facing || 1;
+  const bob = player.moving ? Math.round(Math.sin(time * 16) * 2) : 0;
+
+  // Ground shadow
+  pxRect(ctx, x - 12, y - 2, 24, 4, "rgba(0, 0, 0, 0.45)");
+
+  // Boots / legs
+  const legOffset = player.moving ? Math.round(Math.sin(time * 16) * 4) : 0;
+  pxRect(ctx, x - 8, y - 10 + Math.max(0, legOffset), 6, 10, "#241815");
+  pxRect(ctx, x + 2, y - 10 + Math.max(0, -legOffset), 6, 10, "#241815");
+
+  // Thermal suit torso
+  pxRect(ctx, x - 10, y - 28 + bob, 20, 18, "#d97a2b");
+  pxRect(ctx, x - 8, y - 26 + bob, 16, 14, "#f09d42");
+  // Chest gauge stripe
+  pxRect(ctx, x - 4, y - 22 + bob, 8, 6, "#2d3b3f");
+  pxRect(ctx, x - 2, y - 20 + bob, 4, 2, "#49d17c");
+
+  // Hard hat & visor
+  pxRect(ctx, x - 10, y - 40 + bob, 20, 12, "#f4c430");
+  pxRect(ctx, x - 12, y - 34 + bob, 24, 4, "#c8961e");
+  // Visor facing direction
+  const visorX = dir >= 0 ? x : x - 8;
+  pxRect(ctx, visorX, y - 32 + bob, 8, 6, "#5cd6f2");
+
+  // Brass wrench held at side
+  const wrenchX = dir >= 0 ? x + 10 : x - 14;
+  pxRect(ctx, wrenchX, y - 24 + bob, 4, 14, "#c8963e");
+  pxRect(ctx, wrenchX - 2, y - 26 + bob, 8, 4, "#f0cb75");
+}
+
+function drawInteractPrompt(ctx, target) {
+  if (!target) return;
+  const x = Math.round(target.x);
+  const y = Math.round(target.y - 38);
+  drawBevelBox(ctx, x - 16, y - 14, 32, 20, "#1f1411", "#c8963e", "#0e0807");
+  ctx.fillStyle = "#fff4c2";
+  ctx.font = "bold 11px ui-monospace, monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("E", x, y);
+}
+
 export function renderScene(ctx, level, state, { isPaused = false } = {}) {
   ctx.imageSmoothingEnabled = false;
 
@@ -350,6 +396,8 @@ export function renderScene(ctx, level, state, { isPaused = false } = {}) {
   drawPipesAndChambers(ctx, level, state, state.elapsed);
   drawValves(ctx, state.valves, state.hoveredId);
   drawVents(ctx, state.vents, state.hoveredId);
+  drawPlayer(ctx, state.player, state.elapsed);
+  drawInteractPrompt(ctx, state.nearbyTarget);
   drawParticles(ctx, state.particles);
   drawRheostatSlider(ctx, state, level, state.hoveredId);
   drawTopHUD(ctx, level, state, isPaused);
