@@ -1,4 +1,5 @@
 import { CONFIG } from "./config.js";
+import { checkPlayerHazards, validateInteraction } from "./collisions.js";
 import { GameLoop } from "./gameLoop.js";
 import { getLevel } from "./levels.js";
 import { createMechanicsState, stepMechanics, triggerManualVent } from "./mechanics.js";
@@ -45,9 +46,22 @@ const state = {
     facing: 1,
     moving: false,
     targetX: null,
+    invulnTimer: 0,
   },
   nearbyTarget: null,
+  health: 3,
+  score: 0,
+  gameOver: false,
+  statusMessage: "",
+  statusColor: "#fff4c2",
+  statusTimer: 0,
 };
+
+function showStatus(message, color = "#fff4c2", duration = 1.6) {
+  state.statusMessage = message;
+  state.statusColor = color;
+  state.statusTimer = duration;
+}
 
 function getCanvasCoords(event) {
   const rect = canvas.getBoundingClientRect();
@@ -113,20 +127,63 @@ function findNearbyTarget() {
   return best;
 }
 
-function triggerVent(vent) {
+function triggerVent(vent, { requireRange = false } = {}) {
+  const check = validateInteraction(
+    state.player,
+    { type: "vent", ref: vent, x: vent.x, y: vent.y },
+    {
+      maxRange: INTERACT_RANGE,
+      paused: loop.paused,
+      gameOver: state.gameOver,
+      requireRange,
+    }
+  );
+  if (!check.valid) {
+    showStatus(check.reason, "#ffcf40");
+    return;
+  }
   if (triggerManualVent(vent, state)) {
     spawnSteamBurst(vent.x, vent.y);
+    showStatus("COOLANT VENT ACTIVATED", "#8ad8e8");
   }
+}
+
+function toggleValve(valve, { requireRange = false } = {}) {
+  const check = validateInteraction(
+    state.player,
+    { type: "valve", ref: valve, x: valve.x, y: valve.y },
+    {
+      maxRange: INTERACT_RANGE,
+      paused: loop.paused,
+      gameOver: state.gameOver,
+      requireRange,
+    }
+  );
+  if (!check.valid) {
+    showStatus(check.reason, "#ffcf40");
+    return;
+  }
+  valve.open = !valve.open;
+  showStatus(valve.open ? "VALVE OPENED" : "VALVE SHUT", "#49d17c");
 }
 
 function interactWithNearby() {
   const target = state.nearbyTarget || findNearbyTarget();
-  if (!target) return;
+  const check = validateInteraction(state.player, target, {
+    maxRange: INTERACT_RANGE,
+    paused: loop.paused,
+    gameOver: state.gameOver,
+  });
+  if (!check.valid) {
+    showStatus(check.reason, "#ffcf40");
+    render();
+    return;
+  }
 
   if (target.type === "valve") {
-    target.ref.open = !target.ref.open;
+    toggleValve(target.ref, { requireRange: true });
   } else if (target.type === "vent") {
-    triggerVent(target.ref);
+    triggerVent(target.ref, { requireRange: true });
   }
   render();
 }
@@ -202,13 +259,31 @@ function loadLevel(levelNumber) {
   state.player.facing = 1;
   state.player.moving = false;
   state.player.targetX = null;
+  state.player.invulnTimer = 0;
+  state.health = 3;
+  state.score = 0;
+  state.gameOver = false;
+  state.statusMessage = "";
+  state.statusTimer = 0;
   state.nearbyTarget = findNearbyTarget();
   updateHUD();
   render();
 }
 
 function update(dt) {
+  if (state.gameOver) {
+    fpsLabel.textContent = `FPS: ${loop.fps}`;
+    return;
+  }
+
   const level = getLevel(state.currentLevel);
+
+  if (state.statusTimer > 0) {
+    state.statusTimer = Math.max(0, state.statusTimer - dt);
+  }
+  if (state.player.invulnTimer > 0) {
+    state.player.invulnTimer = Math.max(0, state.player.invulnTimer - dt);
+  }
 
   // Player horizontal movement (keyboard)
   let moveDir = 0;
@@ -257,6 +332,30 @@ function update(dt) {
   stepMechanics(state, level, state.valves, state.player.x, dt, {
     onVentBurst: (v) => spawnSteamBurst(v.x, v.y),
   });
+
+  // Sprite collision checks against active vents and superheated ingots
+  if (state.player.invulnTimer <= 0) {
+    const hazard = checkPlayerHazards(state.player, state.ingots, state.vents);
+    if (hazard.hit) {
+      state.health = Math.max(0, state.health - 1);
+      state.player.invulnTimer = 1.4;
+      const knockDir = state.player.x >= hazard.source.x ? 1 : -1;
+      state.player.x = Math.max(
+        PLAYER_MIN_X,
+        Math.min(PLAYER_MAX_X, state.player.x + knockDir * 36)
+      );
+      showStatus(hazard.message, "#ff4d4d", 1.8);
+      if (state.health <= 0) {
+        state.gameOver = true;
+        updateHUD();
+      }
+    }
+  }
+
+  // Score climbs steadily when temperature stays in the target optimal zone
+  if (state.temperature >= level.targetMin && state.temperature <= level.targetMax) {
+    state.score += dt * 10;
+  }
 
   // Ambient rising ember particles
   state.emberTimer += dt;
@@ -307,14 +406,14 @@ canvas.addEventListener("pointerdown", (e) => {
 
   const valve = state.valves.find((v) => v.id === hit);
   if (valve) {
-    valve.open = !valve.open;
+    toggleValve(valve, { requireRange: false });
     render();
     return;
   }
 
   const vent = state.vents.find((c) => c.id === hit);
   if (vent) {
-    triggerVent(vent);
+    triggerVent(vent, { requireRange: false });
     render();
     return;
   }

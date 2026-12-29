@@ -363,6 +363,43 @@ function drawTopHUD(ctx, level, state, isPaused) {
     58
   );
 
+  // Score & HP pips readout on right of readout strip
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#f4c430";
+  ctx.fillText(`SCORE ${Math.floor(state.score || 0)}`, w - 92, 58);
+
+  const hp = state.health ?? 3;
+  for (let i = 0; i < 3; i++) {
+    pxRect(ctx, w - 74 + i * 20, 49, 14, 10, i < hp ? "#ff4d4d" : "#2e1e19");
+    if (i < hp) {
+      pxRect(ctx, w - 72 + i * 20, 51, 4, 4, "#ffb3b3");
+    }
+  }
+
+  // Transient interaction / collision status toast
+  if (state.statusMessage && state.statusTimer > 0) {
+    ctx.globalAlpha = Math.min(1, state.statusTimer);
+    drawBevelBox(ctx, w / 2 - 140, 344, 280, 28, "#1f1411", state.statusColor || "#c8963e", "#0e0807");
+    ctx.fillStyle = state.statusColor || "#fff4c2";
+    ctx.font = "bold 11px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(state.statusMessage, w / 2, 362);
+    ctx.globalAlpha = 1;
+  }
+
+  if (state.gameOver) {
+    ctx.fillStyle = "rgba(10, 6, 5, 0.72)";
+    ctx.fillRect(0, 0, w, CONFIG.CANVAS_HEIGHT);
+    drawBevelBox(ctx, w / 2 - 140, CONFIG.CANVAS_HEIGHT / 2 - 48, 280, 96, "#241612", "#ff4d4d", "#120b09");
+    ctx.fillStyle = "#ff4d4d";
+    ctx.font = "bold 28px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("SYSTEM OVERLOAD", w / 2, CONFIG.CANVAS_HEIGHT / 2 - 6);
+    ctx.fillStyle = "#e8d2c3";
+    ctx.font = "bold 12px ui-monospace, monospace";
+    ctx.fillText("Press R or Reset to retry", w / 2, CONFIG.CANVAS_HEIGHT / 2 + 24);
+  }
+
   // Status text
   const inZone =
     state.temperature >= level.targetMin && state.temperature <= level.targetMax;
@@ -394,6 +431,9 @@ function drawDelayedShadow(ctx, shadow, playerY) {
 
 function drawPlayer(ctx, player, time) {
   if (!player) return;
+  if (player.invulnTimer > 0 && Math.floor(time * 16) % 2 === 0) {
+    return; // Blink during brief hit invulnerability
+  }
   const x = Math.round(player.x);
   const y = Math.round(player.y);
   const dir = player.facing || 1;
