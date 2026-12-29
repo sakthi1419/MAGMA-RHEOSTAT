@@ -428,13 +428,36 @@ function drawTopHUD(ctx, level, state, isPaused) {
     ctx.fillText("Press R or Reset to retry", w / 2, CONFIG.CANVAS_HEIGHT / 2 + 24);
   }
 
-  // Status text
+  // Live run timer (MM:SS) next to level name
+  const mins = Math.floor((state.elapsed || 0) / 60);
+  const secs = Math.floor((state.elapsed || 0) % 60);
+  const timeStr = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+
+  // Status text + live timer
   const inZone =
     state.temperature >= level.targetMin && state.temperature <= level.targetMax;
   ctx.textAlign = "right";
-  ctx.fillStyle = inZone ? "#49d17c" : "#ff9f70";
+  ctx.fillStyle = "#e8d2c3";
+  ctx.font = "bold 11px ui-monospace, monospace";
+  ctx.fillText(timeStr, w - 122, 28);
+
+  // Active warning summary
+  const warning =
+    level.isDualLane && (state.imbalanceStress || 0) >= 60
+      ? "STRESS!"
+      : state.usesCoolant && (state.coolant || 0) < 35
+        ? "LOW COOL!"
+        : inZone
+          ? "OPTIMAL"
+          : "ADJUST";
+  ctx.fillStyle =
+    warning === "STRESS!" || warning === "LOW COOL!"
+      ? "#ff4d4d"
+      : inZone
+        ? "#49d17c"
+        : "#ff9f70";
   ctx.font = "bold 12px ui-monospace, monospace";
-  ctx.fillText(inZone ? "OPTIMAL FLOW" : "ADJUST HEAT", w - 18, 28);
+  ctx.fillText(warning, w - 18, 28);
 
   if (isPaused) {
     ctx.fillStyle = "rgba(10, 6, 5, 0.6)";
