@@ -17,7 +17,6 @@
         <h1>MAGMA RHEOSTAT</h1>
         <span id="levelLabel" class="level-badge">Level 1 / 5</span>
       </div>
-
       <div class="hud-stats">
         <span id="statusLabel">READY</span>
         <span id="fpsLabel">FPS: 0</span>
@@ -25,18 +24,13 @@
     </header>
 
     <main class="canvas-wrapper">
-      <canvas id="gameCanvas" width="800" height="500">
-      </canvas>
+      <canvas id="gameCanvas" width="800" height="500"></canvas>
 
       <div id="menuOverlay" class="menu-overlay">
 
-        <!-- Main Menu -->
         <section id="screenHome" class="menu-card">
           <h2>MAGMA RHEOSTAT</h2>
-          <p class="menu-sub">
-            Regulate volcanic coils, balance conveyors, survive the core.
-          </p>
-
+          <p class="menu-sub">Regulate volcanic coils, balance conveyors, survive the core.</p>
           <div class="menu-actions">
             <button id="btnPlayMenu" class="primary-btn">Play</button>
             <button id="btnLevelsMenu">Level Select</button>
@@ -45,20 +39,16 @@
           </div>
         </section>
 
-        <!-- Level Selection -->
         <section id="screenLevels" class="menu-card hidden">
           <h2>LEVEL SELECT</h2>
           <div id="levelCards" class="level-cards"></div>
-
           <div class="menu-actions">
             <button type="button" class="btn-back">Back</button>
           </div>
         </section>
 
-        <!-- Instructions -->
         <section id="screenHow" class="menu-card hidden">
           <h2>HOW TO PLAY</h2>
-
           <ul class="how-list">
             <li><strong>Move:</strong> A / D or Arrow Keys</li>
             <li><strong>Rheostat:</strong> W / S or Up / Down</li>
@@ -68,32 +58,26 @@
             <li><strong>Pause:</strong> P</li>
             <li><strong>Restart:</strong> R</li>
           </ul>
-
           <div class="menu-actions">
             <button type="button" class="btn-back">Back</button>
           </div>
         </section>
 
-        <!-- Settings -->
         <section id="screenSettings" class="menu-card hidden">
           <h2>SETTINGS</h2>
-
           <div class="settings-list">
             <label class="setting-row">
               <span>Ambient Music</span>
               <input id="optMusic" type="checkbox" checked>
             </label>
-
             <label class="setting-row">
               <span>Sound Effects</span>
               <input id="optSfx" type="checkbox" checked>
             </label>
-
             <label class="setting-row">
               <span>Show Objective Tips</span>
               <input id="optTips" type="checkbox" checked>
             </label>
-
             <label class="setting-row">
               <span>Difficulty</span>
               <select id="optDifficulty">
@@ -102,11 +86,8 @@
               </select>
             </label>
           </div>
-
           <div class="menu-actions">
-            <button id="btnClearSave" class="danger-btn">
-              Reset Saved Progress
-            </button>
+            <button id="btnClearSave" class="danger-btn">Reset Saved Progress</button>
             <button type="button" class="btn-back">Back</button>
           </div>
         </section>
@@ -114,9 +95,7 @@
       </div>
     </main>
 
-    <!-- Game Controls -->
     <footer class="game-controls">
-
       <div class="control-group">
         <button id="btnMenu">Menu</button>
         <button id="btnStart">Start</button>
@@ -131,13 +110,11 @@
         <button class="lvl-btn" data-level="4">4</button>
         <button class="lvl-btn" data-level="5">5</button>
       </div>
-
     </footer>
 
   </div>
 
   <script type="module" src="js/main.js"></script>
-
 </body>
 
 </html>
