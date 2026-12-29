@@ -1,5 +1,5 @@
 import { CONFIG } from "./config.js";
-import { checkPlayerHazards, validateInteraction } from "./collisions.js";
+import { checkPlayerHazards, checkShadowCollision, validateInteraction } from "./collisions.js";
 import { GameLoop } from "./gameLoop.js";
 import { getLevel } from "./levels.js";
 import { createMechanicsState, stepMechanics, triggerManualVent } from "./mechanics.js";
@@ -291,6 +291,7 @@ function loadLevel(levelNumber) {
     complete: false,
   };
   state.dualHoldTime = 0;
+  state.passageHoldTime = 0;
   state.nearbyTarget = findNearbyTarget();
   updateHUD();
   render();
@@ -372,15 +373,19 @@ function update(dt) {
   // Sprite collision checks against active vents and superheated ingots
   if (state.player.invulnTimer <= 0) {
     const hazard = checkPlayerHazards(state.player, state.ingots, state.vents);
-    if (hazard.hit) {
+    const shadowHit = level.isShadowPassage
+      ? checkShadowCollision(state.player, state.shadow, state.elapsed)
+      : { hit: false };
+    const hitEvent = hazard.hit ? hazard : shadowHit;
+    if (hitEvent.hit) {
       state.health = Math.max(0, state.health - 1);
       state.player.invulnTimer = 1.4;
-      const knockDir = state.player.x >= hazard.source.x ? 1 : -1;
+      const knockDir = state.player.x >= hitEvent.source.x ? 1 : -1;
       state.player.x = Math.max(
         PLAYER_MIN_X,
         Math.min(PLAYER_MAX_X, state.player.x + knockDir * 36)
       );
-      showStatus(hazard.message, "#ff4d4d", 1.8);
+      showStatus(hitEvent.message, "#ff4d4d", 1.8);
       if (state.health <= 0) {
         state.gameOver = true;
         updateHUD();
@@ -446,6 +451,22 @@ function update(dt) {
       }
     } else {
       state.dualHoldTime = Math.max(0, (state.dualHoldTime || 0) - dt * 0.4);
+    }
+  }
+
+  // Level 3 Molten Passage objective: survive 3s trailing shadow & hold optimal flow
+  if (level.isShadowPassage && !state.levelWon) {
+    if (inOptimalZone) {
+      state.passageHoldTime = Math.min(5.0, (state.passageHoldTime || 0) + dt);
+      if (state.passageHoldTime >= 5.0) {
+        state.levelWon = true;
+        state.score += 300;
+        state.unlockedLevel = Math.max(state.unlockedLevel, 4);
+        showStatus("PASSAGE CLEARED! +300 PTS — LVL 4 UNLOCKED", "#49d17c", 3.0);
+        updateHUD();
+      }
+    } else {
+      state.passageHoldTime = Math.max(0, (state.passageHoldTime || 0) - dt * 0.35);
     }
   }
 

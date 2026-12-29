@@ -72,6 +72,23 @@ export function validateInteraction(
  * Checks player sprite collisions against active steam vents
  * and superheated conveyor ingots.
  */
+export function checkShadowCollision(player, shadow, elapsed, { grace = 3.5 } = {}) {
+  if (!shadow || elapsed < grace) {
+    return { hit: false, type: null, source: null, message: "" };
+  }
+  const pBox = getPlayerBounds(player);
+  const sBox = { x: shadow.playerX - 10, y: player.y - 40, w: 20, h: 40 };
+  if (rectsOverlap(pBox, sBox)) {
+    return {
+      hit: true,
+      type: "shadow",
+      source: { x: shadow.playerX },
+      message: "3s SHADOW HIT!",
+    };
+  }
+  return { hit: false, type: null, source: null, message: "" };
+}
+
 export function checkPlayerHazards(player, ingots, vents) {
   const pBox = getPlayerBounds(player);
 

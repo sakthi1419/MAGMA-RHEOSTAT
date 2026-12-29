@@ -434,14 +434,23 @@ function drawTopHUD(ctx, level, state, isPaused) {
   }
 }
 
-function drawDelayedShadow(ctx, shadow, playerY) {
+function drawDelayedShadow(ctx, shadow, playerY, isDanger = false, elapsed = 0) {
   if (!shadow) return;
   const sx = Math.round(shadow.playerX);
   const sy = Math.round(playerY);
-  ctx.globalAlpha = 0.28;
-  pxRect(ctx, sx - 10, sy - 40, 20, 40, "#ffcf40");
-  pxRect(ctx, sx - 12, sy - 34, 24, 4, "#ff5c24");
+  const armed = isDanger && elapsed >= 3.5;
+
+  ctx.globalAlpha = armed ? 0.65 : 0.28;
+  pxRect(ctx, sx - 10, sy - 40, 20, 40, armed ? "#ff2442" : "#ffcf40");
+  pxRect(ctx, sx - 12, sy - 34, 24, 4, armed ? "#ffbe0b" : "#ff5c24");
   ctx.globalAlpha = 1;
+
+  if (armed) {
+    ctx.fillStyle = "#ff4d4d";
+    ctx.font = "bold 9px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("SHADOW", sx, sy - 46);
+  }
 }
 
 function drawPlayer(ctx, player, time) {
@@ -597,6 +606,47 @@ function drawDualLaneGuide(ctx, level, state) {
   ctx.fillText(`STRESS ${Math.round(stress)}%`, boxX + 84, boxY + boxH + 10);
 }
 
+function drawShadowPassageGuide(ctx, level, state) {
+  if (!level.isShadowPassage) return;
+
+  // Narrow basalt route pillars on the deck
+  for (const gx of [290, 510]) {
+    drawBevelBox(ctx, gx - 8, 224, 16, 68, "#2b1d19", "#5c433c", "#140c0a");
+  }
+
+  const boxX = 170;
+  const boxY = 82;
+  const boxW = 460;
+  const boxH = 44;
+  const armed = state.elapsed >= 3.5;
+  const done = Boolean(state.levelWon);
+
+  drawBevelBox(
+    ctx,
+    boxX,
+    boxY,
+    boxW,
+    boxH,
+    "#1d1411",
+    done ? "#49d17c" : armed ? "#ff4d4d" : "#ffcf40",
+    "#0e0807"
+  );
+
+  ctx.textAlign = "center";
+  ctx.font = "bold 11px ui-monospace, monospace";
+  ctx.fillStyle = done ? "#49d17c" : armed ? "#ff8888" : "#ffcf40";
+  const text = done
+    ? "MOLTEN PASSAGE CLEARED!"
+    : armed
+      ? `DODGE 3s SHADOW & HOLD OPTIMAL FLOW (${(state.passageHoldTime || 0).toFixed(1)}s / 5.0s)`
+      : `SHADOW ARMS IN ${Math.max(0, 3.5 - state.elapsed).toFixed(1)}s — KEEP MOVING!`;
+  ctx.fillText(text, boxX + boxW / 2, boxY + 20);
+
+  const pct = done ? 1 : Math.min(1, (state.passageHoldTime || 0) / 5.0);
+  pxRect(ctx, boxX + 24, boxY + 29, boxW - 48, 6, "#0e0807");
+  pxRect(ctx, boxX + 24, boxY + 29, Math.round((boxW - 48) * pct), 6, "#49d17c");
+}
+
 export function renderScene(ctx, level, state, { isPaused = false } = {}) {
   ctx.imageSmoothingEnabled = false;
 
@@ -605,12 +655,13 @@ export function renderScene(ctx, level, state, { isPaused = false } = {}) {
   drawPipesAndChambers(ctx, level, state, state.elapsed);
   drawValves(ctx, state.valves, state.hoveredId);
   drawVents(ctx, state.vents, state.hoveredId);
-  drawDelayedShadow(ctx, state.shadow, state.player.y);
+  drawDelayedShadow(ctx, state.shadow, state.player.y, Boolean(level.isShadowPassage), state.elapsed);
   drawPlayer(ctx, state.player, state.elapsed);
   drawInteractPrompt(ctx, state.nearbyTarget);
   drawParticles(ctx, state.particles);
   drawRheostatSlider(ctx, state, level, state.hoveredId);
   drawTrainingGuide(ctx, level, state.training);
   drawDualLaneGuide(ctx, level, state);
+  drawShadowPassageGuide(ctx, level, state);
   drawTopHUD(ctx, level, state, isPaused);
 }
